@@ -62,6 +62,7 @@ export async function GET(request: Request) {
       email: fallbackProfile?.email || session.email,
       name: fallbackProfile?.name || session.name,
       phone: fallbackProfile?.phone || null,
+      avatar: fallbackProfile?.avatar || null,
       emailVerifiedAt: fallbackProfile?.emailVerifiedAt || null,
       passwordChangedAt: fallbackProfile?.passwordChangedAt || null,
       role,

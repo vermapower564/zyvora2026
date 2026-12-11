@@ -9,6 +9,7 @@ export interface FallbackAccount {
   name: string;
   role: UserRole | string;
   passwordHash: string;
+  avatar?: string | null;
   sellerId?: string;
   emailVerifiedAt?: string | null;
   passwordChangedAt?: string | null;
@@ -97,5 +98,13 @@ export function markFallbackEmailVerified(userId: string): boolean {
   const account = store.find((a) => a.id === userId);
   if (!account) return false;
   account.emailVerifiedAt = new Date().toISOString();
+  return true;
+}
+
+export function updateFallbackAvatar(userId: string, avatarUrl: string): boolean {
+  const store = getAccountsStore();
+  const account = store.find((a) => a.id === userId);
+  if (!account) return false;
+  account.avatar = avatarUrl;
   return true;
 }

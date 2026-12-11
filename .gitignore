@@ -36,6 +36,13 @@ yarn-error.log*
 # vercel
 .vercel
 
+# python virtual env & uploads
+.venv/
+__pycache__/
+*.pyc
+/storage/uploads/*
+!/storage/uploads/.gitkeep
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

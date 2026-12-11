@@ -7,6 +7,7 @@ import { Input } from '../ui/input';
 import { Select } from '../ui/select';
 import { Button } from '../ui/button';
 import { Modal } from '../ui/modal';
+import { ImageUploader } from '../ui/image-uploader';
 
 export interface ProductFormSubmitData {
   id?: string;
@@ -148,8 +149,16 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           )}
         </div>
 
+        <ImageUploader
+          label="Upload Product Image"
+          purpose="product"
+          currentUrl={imageUrl}
+          onUploaded={(url) => setImageUrl(url)}
+          compact
+        />
+
         <Input
-          label="Image URL"
+          label="Or Image URL"
           value={imageUrl}
           onChange={(e) => setImageUrl(e.target.value)}
           error={errors.images}

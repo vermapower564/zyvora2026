@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Product } from '@/types/product';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { ImageUploader } from '@/components/ui/image-uploader';
 import { useUIStore } from '@/store/ui-store';
 
 export function SellerProductEditor({ product }: { product: Product }) {
@@ -15,6 +16,7 @@ export function SellerProductEditor({ product }: { product: Product }) {
   const [price, setPrice] = useState(String(product.price));
   const [stock, setStock] = useState(String(product.stock));
   const [description, setDescription] = useState(product.description);
+  const [imageUrl, setImageUrl] = useState(product.images[0] || '');
   const [saving, setSaving] = useState(false);
 
   const handleSave = async (e: React.FormEvent) => {
@@ -30,6 +32,7 @@ export function SellerProductEditor({ product }: { product: Product }) {
           price: parseFloat(price),
           stock: parseInt(stock, 10),
           description,
+          images: imageUrl ? [imageUrl] : product.images,
         }),
       });
       const data = await res.json();
@@ -77,6 +80,13 @@ export function SellerProductEditor({ product }: { product: Product }) {
           className="w-full px-4 py-2.5 rounded-xl text-sm border bg-zinc-950 border-zinc-700 text-white"
         />
       </div>
+      <ImageUploader
+        label="Product Picture"
+        purpose="product"
+        currentUrl={imageUrl}
+        onUploaded={(url) => setImageUrl(url)}
+        compact
+      />
       <Button type="submit" isLoading={saving} className="w-full bg-amber-400 text-zinc-950 font-bold">
         Save Changes
       </Button>

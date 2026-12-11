@@ -77,6 +77,7 @@ model User {
   passwordResets   PasswordReset[]
   notifications    Notification[]
   wishlistItems    WishlistItem[]
+  uploadedImages   UploadedImage[]
 
   @@index([phone])
 }
@@ -604,6 +605,23 @@ model RateLimit {
   updatedAt DateTime @updatedAt
 
   @@index([resetAt])
+}
+
+model UploadedImage {
+  id        String   @id @default(uuid())
+  userId    String
+  filename  String   @unique
+  url       String
+  mimeType  String
+  sizeBytes Int
+  width     Int
+  height    Int
+  purpose   String   @default("product")
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 model InventoryHistory {

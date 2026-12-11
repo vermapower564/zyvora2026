@@ -186,9 +186,17 @@ export const Header: React.FC = () => {
                   className="flex items-center gap-2 p-1.5 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors"
                   title={user?.name}
                 >
-                  <div className="w-8 h-8 rounded-full bg-amber-400 text-zinc-950 flex items-center justify-center font-black text-xs">
-                    {user?.name?.charAt(0) || 'U'}
-                  </div>
+                  {user?.avatar ? (
+                    <img
+                      src={user.avatar}
+                      alt={user.name}
+                      className="w-8 h-8 rounded-full object-cover border border-amber-400"
+                    />
+                  ) : (
+                    <div className="w-8 h-8 rounded-full bg-amber-400 text-zinc-950 flex items-center justify-center font-black text-xs">
+                      {user?.name?.charAt(0) || 'U'}
+                    </div>
+                  )}
                 </Link>
                 <button
                   onClick={handleLogout}

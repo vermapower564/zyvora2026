@@ -6,6 +6,7 @@ import { Sidebar } from '../../../../components/layout/sidebar';
 import { Input } from '../../../../components/ui/input';
 import { Select } from '../../../../components/ui/select';
 import { Button } from '../../../../components/ui/button';
+import { ImageUploader } from '../../../../components/ui/image-uploader';
 import { productSchema } from '../../../../lib/validations';
 import { useUIStore } from '../../../../store/ui-store';
 
@@ -150,8 +151,15 @@ export default function NewProductPage() {
               )}
             </div>
 
+            <ImageUploader
+              label="Upload Product Image"
+              purpose="product"
+              currentUrl={imageUrl}
+              onUploaded={(url) => setImageUrl(url)}
+            />
+
             <Input
-              label="Product Image URL"
+              label="Or Product Image URL"
               value={imageUrl}
               onChange={(e) => setImageUrl(e.target.value)}
               error={errors.images}
