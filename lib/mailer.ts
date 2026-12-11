@@ -4,6 +4,7 @@ export interface EmailSendResult {
   sent: boolean;
   configured: boolean;
   messageId?: string;
+  error?: string;
 }
 
 function getSmtpConfig() {
@@ -25,10 +26,23 @@ function getSmtpConfig() {
   return {
     configured: !isPlaceholder,
     host,
-    port,
+    port: Number.isNaN(port) ? 587 : port,
     user,
     pass,
     from: `"${fromName}" <${from}>`,
+  };
+}
+
+export function isSmtpConfigured(): boolean {
+  return getSmtpConfig().configured;
+}
+
+export function getSmtpPublicStatus(): { configured: boolean; host: string | null; port: number | null } {
+  const cfg = getSmtpConfig();
+  return {
+    configured: cfg.configured,
+    host: cfg.configured ? cfg.host || null : null,
+    port: cfg.configured ? cfg.port : null,
   };
 }
 
@@ -42,7 +56,7 @@ function wrapZyvoraEmailTemplate(title: string, bodyHtml: string): string {
           Z<span style="color:#f59e0b;">Y</span>VORA
         </div>
         <div style="font-size:11px;color:#a1a1aa;letter-spacing:0.12em;text-transform:uppercase;margin-top:4px;">
-          Luxury Multi-Vendor Marketplace
+          India-First Luxury Multi-Vendor Marketplace
         </div>
       </div>
       <div style="padding:28px;">
@@ -72,6 +86,9 @@ export async function sendEmail(to: string, subject: string, html: string): Prom
         user: cfg.user,
         pass: cfg.pass,
       },
+      tls: {
+        rejectUnauthorized: process.env.NODE_ENV === 'production',
+      },
     });
 
     const info = await transporter.sendMail({
@@ -82,8 +99,12 @@ export async function sendEmail(to: string, subject: string, html: string): Prom
     });
 
     return { sent: true, configured: true, messageId: info.messageId };
-  } catch {
-    return { sent: false, configured: true };
+  } catch (err: unknown) {
+    return {
+      sent: false,
+      configured: true,
+      error: err instanceof Error ? err.message : 'SMTP delivery failed',
+    };
   }
 }
 
@@ -110,7 +131,7 @@ export async function sendOtpEmail(params: {
     </div>
     <p style="font-size:13px;color:#a1a1aa;line-height:1.6;">
       This code expires in <strong>${minutes} minutes</strong> and can only be used once.
-      If you did not request this code, please ignore this email or secure your account.
+      If you did not request this code, you can safely ignore this email.
     </p>`
   );
 

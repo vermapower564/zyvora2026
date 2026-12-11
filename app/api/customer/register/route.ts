@@ -7,6 +7,8 @@ import { prisma } from '@/lib/prisma';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { sendWelcomeEmail } from '@/lib/mailer';
 import { ActivityService } from '@/services/activity.service';
+import { upsertFallbackAccount } from '@/lib/demo-accounts';
+import { isDatabaseRecentlyOffline, markDatabaseOffline } from '@/lib/prisma';
 
 export async function POST(request: Request) {
   try {
@@ -42,71 +44,77 @@ export async function POST(request: Request) {
       updatedAt: string;
     };
 
-    try {
-      const existing = await prisma.user.findFirst({
-        where: {
-          OR: [
-            { email: normalizedEmail },
-            { phone: normalizedE164 },
-            { phone: phoneDigits },
-          ],
-        },
-      });
+    if (!isDatabaseRecentlyOffline()) {
+      try {
+        const existing = await prisma.user.findFirst({
+          where: {
+            OR: [
+              { email: normalizedEmail },
+              { phone: normalizedE164 },
+              { phone: phoneDigits },
+            ],
+          },
+        });
 
-      if (existing) {
-        return NextResponse.json(
-          { error: 'An account with this email or mobile number already exists.' },
-          { status: 409 }
-        );
+        if (existing) {
+          return NextResponse.json(
+            { error: 'An account with this email or mobile number already exists.' },
+            { status: 409 }
+          );
+        }
+
+        const dbUser = await prisma.$transaction(async (tx) => {
+          const u = await tx.user.create({
+            data: {
+              email: normalizedEmail,
+              name: name.trim(),
+              phone: normalizedE164,
+              password: passwordHash,
+              role: UserRole.CUSTOMER,
+            },
+          });
+
+          await tx.notification.create({
+            data: {
+              userId: u.id,
+              title: 'Welcome to ZYVORA!',
+              message: 'Use welcome code WELCOMEZYVORA for ₹200 OFF on your first order above ₹999.',
+              type: 'SUCCESS',
+              link: '/products',
+            },
+          });
+
+          await tx.coupon.upsert({
+            where: { code: 'WELCOMEZYVORA' },
+            update: {},
+            create: {
+              code: 'WELCOMEZYVORA',
+              discountType: 'FIXED',
+              discountValue: 200,
+              minSpend: 999,
+              expiryDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+              active: true,
+            },
+          });
+
+          return u;
+        });
+
+        createdUser = {
+          id: dbUser.id,
+          email: dbUser.email,
+          name: dbUser.name,
+          phone: dbUser.phone || normalizedE164,
+          role: dbUser.role,
+          createdAt: dbUser.createdAt.toISOString(),
+          updatedAt: dbUser.updatedAt.toISOString(),
+        };
+      } catch {
+        markDatabaseOffline();
       }
+    }
 
-      const dbUser = await prisma.$transaction(async (tx) => {
-        const u = await tx.user.create({
-          data: {
-            email: normalizedEmail,
-            name: name.trim(),
-            phone: normalizedE164,
-            password: passwordHash,
-            role: UserRole.CUSTOMER,
-          },
-        });
-
-        await tx.notification.create({
-          data: {
-            userId: u.id,
-            title: 'Welcome to ZYVORA!',
-            message: 'Use welcome code WELCOMEZYVORA for ₹200 OFF on your first order above ₹999.',
-            type: 'SUCCESS',
-            link: '/products',
-          },
-        });
-
-        await tx.coupon.upsert({
-          where: { code: 'WELCOMEZYVORA' },
-          update: {},
-          create: {
-            code: 'WELCOMEZYVORA',
-            discountType: 'FIXED',
-            discountValue: 200,
-            minSpend: 999,
-            expiryDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-            active: true,
-          },
-        });
-
-        return u;
-      });
-
-      createdUser = {
-        id: dbUser.id,
-        email: dbUser.email,
-        name: dbUser.name,
-        phone: dbUser.phone || normalizedE164,
-        role: dbUser.role,
-        createdAt: dbUser.createdAt.toISOString(),
-        updatedAt: dbUser.updatedAt.toISOString(),
-      };
-    } catch {
+    if (!createdUser!) {
       createdUser = {
         id: `usr_${Date.now()}`,
         email: normalizedEmail,
@@ -116,6 +124,14 @@ export async function POST(request: Request) {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
+      upsertFallbackAccount({
+        id: createdUser.id,
+        email: createdUser.email,
+        phone: createdUser.phone,
+        name: createdUser.name,
+        role: createdUser.role,
+        passwordHash,
+      });
     }
 
     const token = await generateSessionToken({

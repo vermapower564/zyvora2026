@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSessionFromRequest, getAuthorizedWorkspaces } from '@/lib/auth';
 import { isDatabaseRecentlyOffline, markDatabaseOffline, prisma } from '@/lib/prisma';
+import { findFallbackAccountById } from '@/lib/demo-accounts';
 
 export async function GET(request: Request) {
   const session = await getSessionFromRequest(request);
@@ -50,15 +51,19 @@ export async function GET(request: Request) {
     }
   }
 
-  const role = dbProfile?.role || session.role;
+  const fallbackProfile = !dbProfile ? findFallbackAccountById(session.id) : undefined;
+  const role = dbProfile?.role || fallbackProfile?.role || session.role;
   const authorizedWorkspaces = getAuthorizedWorkspaces(role, hasSellerProfile);
 
   return NextResponse.json({
     authenticated: true,
     user: dbProfile || {
       id: session.id,
-      email: session.email,
-      name: session.name,
+      email: fallbackProfile?.email || session.email,
+      name: fallbackProfile?.name || session.name,
+      phone: fallbackProfile?.phone || null,
+      emailVerifiedAt: fallbackProfile?.emailVerifiedAt || null,
+      passwordChangedAt: fallbackProfile?.passwordChangedAt || null,
       role,
       workspace: session.workspace || role,
       createdAt: new Date(session.iat * 1000).toISOString(),

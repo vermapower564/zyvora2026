@@ -22,6 +22,7 @@ export default function ForgotPasswordPage() {
   const [resetToken, setResetToken] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [smtpNotice, setSmtpNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -55,6 +56,13 @@ export default function ForgotPasswordPage() {
         return;
       }
       setMaskedDest(data.maskedDestination || identifier);
+      if (data.smtpConfigured === false) {
+        setSmtpNotice(
+          'SMTP email delivery is waiting for SMTP_HOST / SMTP_USER / SMTP_PASSWORD configuration in environment variables.'
+        );
+      } else {
+        setSmtpNotice(null);
+      }
       setCooldown(60);
       setStep('OTP');
       addToast('If an account exists, a verification code has been sent.', 'success');
@@ -179,6 +187,12 @@ export default function ForgotPasswordPage() {
         {error && (
           <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-400 font-medium">
             {error}
+          </div>
+        )}
+
+        {smtpNotice && (
+          <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300">
+            {smtpNotice}
           </div>
         )}
 

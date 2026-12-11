@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
 import { resetPasswordSchema } from '@/lib/validations';
-import { hashPassword, hashSecret } from '@/lib/auth';
+import { hashPassword } from '@/lib/auth';
 import { sendSecurityAlertEmail } from '@/lib/mailer';
 import { prisma } from '@/lib/prisma';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { ActivityService } from '@/services/activity.service';
+import { OtpService } from '@/services/otp.service';
+import { updateFallbackPassword } from '@/lib/demo-accounts';
 
 export async function POST(request: Request) {
   try {
@@ -24,18 +26,9 @@ export async function POST(request: Request) {
     }
 
     const { resetToken, newPassword } = parsed.data;
-    const tokenHash = hashSecret(resetToken);
+    const tokenInfo = await OtpService.consumeResetToken(resetToken);
 
-    const resetRecord = await prisma.passwordReset.findFirst({
-      where: {
-        tokenHash,
-        usedAt: null,
-        expiresAt: { gt: new Date() },
-      },
-      include: { user: true },
-    });
-
-    if (!resetRecord) {
+    if (!tokenInfo.ok || !tokenInfo.userId) {
       return NextResponse.json(
         { error: 'Password reset link or token is invalid or expired.' },
         { status: 400 }
@@ -44,45 +37,52 @@ export async function POST(request: Request) {
 
     const newHash = hashPassword(newPassword);
 
-    await prisma.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { id: resetRecord.userId },
-        data: {
-          password: newHash,
-          passwordChangedAt: new Date(),
-        },
-      });
+    if (tokenInfo.fromDb && tokenInfo.resetRecordId) {
+      await prisma.$transaction(async (tx) => {
+        await tx.user.update({
+          where: { id: tokenInfo.userId },
+          data: {
+            password: newHash,
+            passwordChangedAt: new Date(),
+          },
+        });
 
-      await tx.passwordReset.update({
-        where: { id: resetRecord.id },
-        data: { usedAt: new Date() },
-      });
+        await tx.passwordReset.update({
+          where: { id: tokenInfo.resetRecordId },
+          data: { usedAt: new Date() },
+        });
 
-      await tx.notification.create({
-        data: {
-          userId: resetRecord.userId,
-          title: 'Password Reset Completed',
-          message: 'Your ZYVORA account password was recently reset.',
-          type: 'SECURITY',
-        },
+        await tx.notification.create({
+          data: {
+            userId: tokenInfo.userId!,
+            title: 'Password Reset Completed',
+            message: 'Your ZYVORA account password was recently reset.',
+            type: 'SECURITY',
+          },
+        });
       });
-    });
+    } else {
+      updateFallbackPassword(tokenInfo.userId, newHash);
+    }
 
     await ActivityService.logActivity({
-      actorId: resetRecord.userId,
-      actorName: resetRecord.user.name,
-      actorRole: resetRecord.user.role,
+      actorId: tokenInfo.userId,
+      actorName: tokenInfo.name || 'ZYVORA User',
+      actorRole: tokenInfo.role || 'CUSTOMER',
       action: 'PASSWORD_RESET',
       module: 'SECURITY',
-      details: 'Password reset completed via verified OTP',
+      details: 'Password reset completed via verified SMTP OTP',
     });
 
-    await sendSecurityAlertEmail({
-      to: resetRecord.user.email,
-      name: resetRecord.user.name,
-      eventTitle: 'Your ZYVORA password was reset',
-      eventDetail: 'Your ZYVORA password was successfully updated using a verified one-time security code.',
-    });
+    if (tokenInfo.email) {
+      await sendSecurityAlertEmail({
+        to: tokenInfo.email,
+        name: tokenInfo.name || 'Customer',
+        eventTitle: 'Your ZYVORA password was reset',
+        eventDetail:
+          'Your ZYVORA password was successfully updated using a verified one-time security code.',
+      });
+    }
 
     return NextResponse.json({
       success: true,

@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { forgotPasswordSchema } from '@/lib/validations';
-import { generateOtpCode, hashSecret } from '@/lib/auth';
-import { sendOtpEmail } from '@/lib/mailer';
-import { prisma } from '@/lib/prisma';
+import { getSmtpPublicStatus, sendOtpEmail } from '@/lib/mailer';
+import { isDatabaseRecentlyOffline, markDatabaseOffline, prisma } from '@/lib/prisma';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { formatIndianPhoneE164, maskDestination, normalizeIndianPhone } from '@/lib/utils';
+import { findDemoAccount } from '@/lib/demo-accounts';
+import { OtpService } from '@/services/otp.service';
 
 const GENERIC_SUCCESS_MESSAGE =
   'If an account exists for this information, a verification code has been sent.';
@@ -51,53 +52,72 @@ export async function POST(request: Request) {
       );
     }
 
-    const expiryMinutes = Math.max(1, parseInt(process.env.OTP_EXPIRY_MINUTES || '5', 10));
-    const expiresAt = new Date(Date.now() + expiryMinutes * 60 * 1000);
-    const otpCode = generateOtpCode();
-    const codeHash = hashSecret(`${destination}:PASSWORD_RESET:${otpCode}`);
+    let matchedUser: { id: string; email: string; name: string } | null = null;
+    let dbChecked = false;
 
-    try {
-      const user = await prisma.user.findFirst({
-        where: isEmail
-          ? { email: destination }
-          : {
-              OR: [
-                { phone: destination },
-                { phone: digits },
-                { phone: { contains: digits } },
-              ],
-            },
+    if (!isDatabaseRecentlyOffline()) {
+      try {
+        const dbUser = await prisma.user.findFirst({
+          where: isEmail
+            ? { email: destination }
+            : {
+                OR: [
+                  { phone: destination },
+                  { phone: digits },
+                  { phone: { contains: digits } },
+                ],
+              },
+        });
+        dbChecked = true;
+        if (dbUser) {
+          matchedUser = { id: dbUser.id, email: dbUser.email, name: dbUser.name };
+        }
+      } catch {
+        markDatabaseOffline();
+        dbChecked = false;
+      }
+    }
+
+    if (!matchedUser && !dbChecked) {
+      const fallback = findDemoAccount(identifier, digits);
+      if (fallback) {
+        matchedUser = { id: fallback.id, email: fallback.email, name: fallback.name };
+      }
+    }
+
+    let smtpDelivery: { sent: boolean; configured: boolean } = {
+      sent: false,
+      configured: getSmtpPublicStatus().configured,
+    };
+
+    if (matchedUser) {
+      const { otp, expiryMinutes } = await OtpService.createOtp({
+        userId: matchedUser.id,
+        destination,
+        purpose: 'PASSWORD_RESET',
       });
 
-      if (user) {
-        await prisma.otpVerification.create({
-          data: {
-            userId: user.id,
-            destination,
-            type: 'PASSWORD_RESET',
-            codeHash,
-            expiresAt,
-            maxAttempts: 5,
-          },
-        });
+      const emailRes = await sendOtpEmail({
+        to: matchedUser.email,
+        name: matchedUser.name,
+        otp,
+        purpose: 'PASSWORD_RESET',
+        expiryMinutes,
+      });
 
-        await sendOtpEmail({
-          to: user.email,
-          name: user.name,
-          otp: otpCode,
-          purpose: 'PASSWORD_RESET',
-          expiryMinutes,
-        });
-      }
-    } catch {
-      // Do not leak internal database errors on password recovery
+      smtpDelivery = {
+        sent: emailRes.sent,
+        configured: emailRes.configured,
+      };
     }
 
     return NextResponse.json({
       success: true,
       message: GENERIC_SUCCESS_MESSAGE,
       maskedDestination: maskDestination(destination),
-      expiryMinutes,
+      expiryMinutes: OtpService.getExpiryMinutes(),
+      smtpConfigured: smtpDelivery.configured,
+      emailDelivered: smtpDelivery.sent,
     });
   } catch {
     return NextResponse.json({ error: 'Unable to process request' }, { status: 500 });

@@ -2,10 +2,11 @@ import { NextResponse } from 'next/server';
 import { registerSellerSchema } from '@/lib/validations';
 import { generateSessionToken, hashPassword, setAuthCookie } from '@/lib/auth';
 import { UserRole } from '@/constants/roles';
-import { prisma } from '@/lib/prisma';
+import { prisma, isDatabaseRecentlyOffline, markDatabaseOffline } from '@/lib/prisma';
 import { slugify, formatIndianPhoneE164 } from '@/lib/utils';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { ActivityService } from '@/services/activity.service';
+import { upsertFallbackAccount } from '@/lib/demo-accounts';
 
 export async function POST(request: Request) {
   try {
@@ -30,59 +31,67 @@ export async function POST(request: Request) {
     const passwordHash = hashPassword(password);
     const storeSlug = `${slugify(storeName)}-${Date.now().toString(36)}`;
 
-    let createdUser: {
-      id: string;
-      email: string;
-      name: string;
-      role: string;
-      sellerId: string;
-      createdAt: string;
-      updatedAt: string;
-    };
+    let createdUser:
+      | {
+          id: string;
+          email: string;
+          name: string;
+          role: string;
+          sellerId: string;
+          createdAt: string;
+          updatedAt: string;
+        }
+      | undefined;
 
-    try {
-      const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
-      if (existing) {
-        return NextResponse.json(
-          { error: 'An account with this business email already exists.' },
-          { status: 409 }
-        );
+    if (!isDatabaseRecentlyOffline()) {
+      try {
+        const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+        if (existing) {
+          return NextResponse.json(
+            { error: 'An account with this business email already exists.' },
+            { status: 409 }
+          );
+        }
+
+        const result = await prisma.$transaction(async (tx) => {
+          const user = await tx.user.create({
+            data: {
+              email: normalizedEmail,
+              name: name.trim(),
+              phone: phone ? formatIndianPhoneE164(phone) : null,
+              password: passwordHash,
+              role: UserRole.SELLER,
+            },
+          });
+
+          const seller = await tx.sellerProfile.create({
+            data: {
+              userId: user.id,
+              storeName: storeName.trim(),
+              slug: storeSlug,
+              description: description.trim(),
+              status: 'VERIFIED',
+            },
+          });
+
+          return { user, seller };
+        });
+
+        createdUser = {
+          id: result.user.id,
+          email: result.user.email,
+          name: result.user.name,
+          role: result.user.role,
+          sellerId: result.seller.id,
+          createdAt: result.user.createdAt.toISOString(),
+          updatedAt: result.user.updatedAt.toISOString(),
+        };
+      } catch {
+        markDatabaseOffline();
       }
+    }
 
-      const result = await prisma.$transaction(async (tx) => {
-        const user = await tx.user.create({
-          data: {
-            email: normalizedEmail,
-            name: name.trim(),
-            phone: phone ? formatIndianPhoneE164(phone) : null,
-            password: passwordHash,
-            role: UserRole.SELLER,
-          },
-        });
-
-        const seller = await tx.sellerProfile.create({
-          data: {
-            userId: user.id,
-            storeName: storeName.trim(),
-            slug: storeSlug,
-            description: description.trim(),
-            status: 'VERIFIED',
-          },
-        });
-
-        return { user, seller };
-      });
-
-      createdUser = {
-        id: result.user.id,
-        email: result.user.email,
-        name: result.user.name,
-        role: result.user.role,
-        sellerId: result.seller.id,
-        createdAt: result.user.createdAt.toISOString(),
-        updatedAt: result.user.updatedAt.toISOString(),
-      };
-    } catch {
+    if (!createdUser) {
       createdUser = {
         id: `usr_seller_${Date.now()}`,
         email: normalizedEmail,
@@ -92,6 +101,15 @@ export async function POST(request: Request) {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
+      upsertFallbackAccount({
+        id: createdUser.id,
+        email: createdUser.email,
+        phone: phone ? formatIndianPhoneE164(phone) : '',
+        name: createdUser.name,
+        role: createdUser.role,
+        sellerId: createdUser.sellerId,
+        passwordHash,
+      });
     }
 
     const token = await generateSessionToken({
