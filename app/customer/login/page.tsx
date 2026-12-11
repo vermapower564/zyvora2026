@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { loginSchema } from '@/lib/validations';
 import { Button } from '@/components/ui/button';
@@ -18,7 +17,6 @@ export default function CustomerLoginPage() {
 
   const [identifier, setIdentifier] = useState('customer@zyvora.com');
   const [password, setPassword] = useState('password123');
-  const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -97,24 +95,14 @@ export default function CustomerLoginPage() {
             error={errors.identifier}
           />
 
-          <div className="relative">
-            <Input
-              label="Password"
-              type={showPassword ? 'text' : 'password'}
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              error={errors.password}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-9 text-zinc-400 hover:text-white"
-              aria-label="Toggle Password Visibility"
-            >
-              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
-          </div>
+          <Input
+            label="Password"
+            type="password"
+            placeholder="••••••••"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            error={errors.password}
+          />
 
           <div className="flex justify-end">
             <Link href="/forgot-password" className="text-xs font-semibold text-amber-400 hover:underline">

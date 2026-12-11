@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { KeyRound, Mail, CheckCircle2, ArrowLeft, Eye, EyeOff } from 'lucide-react';
+import { KeyRound, Mail, CheckCircle2, ArrowLeft } from 'lucide-react';
 import { ZyvoraLogo } from '@/components/branding/zyvora-logo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,7 +22,6 @@ export default function ForgotPasswordPage() {
   const [resetToken, setResetToken] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -250,25 +249,16 @@ export default function ForgotPasswordPage() {
 
         {step === 'RESET' && (
           <form onSubmit={handleResetPassword} className="space-y-4">
-            <div className="relative">
-              <Input
-                label="New Password"
-                type={showPass ? 'text' : 'password'}
-                placeholder="••••••••"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPass(!showPass)}
-                className="absolute right-3 top-9 text-zinc-400 hover:text-white"
-              >
-                {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
+            <Input
+              label="New Password"
+              type="password"
+              placeholder="••••••••"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+            />
             <Input
               label="Confirm Password"
-              type={showPass ? 'text' : 'password'}
+              type="password"
               placeholder="••••••••"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
