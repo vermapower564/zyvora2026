@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { loginSchema } from '@/lib/validations';
 import { generateSessionToken, setAuthCookie, verifyPassword } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
+import { isDatabaseRecentlyOffline, markDatabaseOffline, prisma } from '@/lib/prisma';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { findDemoAccount } from '@/lib/demo-accounts';
 import { normalizeIndianPhone } from '@/lib/utils';
@@ -39,35 +39,38 @@ export async function POST(request: Request) {
     } | null = null;
 
     let dbChecked = false;
-    try {
-      const dbUser = await prisma.user.findFirst({
-        where: isEmail
-          ? { email: identifier.toLowerCase().trim() }
-          : { phone: { contains: digits } },
-        include: { sellerProfile: true },
-      });
+    if (!isDatabaseRecentlyOffline()) {
+      try {
+        const dbUser = await prisma.user.findFirst({
+          where: isEmail
+            ? { email: identifier.toLowerCase().trim() }
+            : { phone: { contains: digits } },
+          include: { sellerProfile: true },
+        });
 
-      dbChecked = true;
-      if (
-        dbUser &&
-        verifyPassword(password, dbUser.password) &&
-        (dbUser.role === 'SELLER' ||
-          dbUser.role === 'ADMIN' ||
-          dbUser.role === 'SUPER_ADMIN' ||
-          !!dbUser.sellerProfile)
-      ) {
-        safeUser = {
-          id: dbUser.id,
-          email: dbUser.email,
-          name: dbUser.name,
-          role: dbUser.role === 'CUSTOMER' && dbUser.sellerProfile ? 'SELLER' : dbUser.role,
-          sellerId: dbUser.sellerProfile?.id,
-          createdAt: dbUser.createdAt.toISOString(),
-          updatedAt: dbUser.updatedAt.toISOString(),
-        };
+        dbChecked = true;
+        if (
+          dbUser &&
+          verifyPassword(password, dbUser.password) &&
+          (dbUser.role === 'SELLER' ||
+            dbUser.role === 'ADMIN' ||
+            dbUser.role === 'SUPER_ADMIN' ||
+            !!dbUser.sellerProfile)
+        ) {
+          safeUser = {
+            id: dbUser.id,
+            email: dbUser.email,
+            name: dbUser.name,
+            role: dbUser.role === 'CUSTOMER' && dbUser.sellerProfile ? 'SELLER' : dbUser.role,
+            sellerId: dbUser.sellerProfile?.id,
+            createdAt: dbUser.createdAt.toISOString(),
+            updatedAt: dbUser.updatedAt.toISOString(),
+          };
+        }
+      } catch {
+        markDatabaseOffline();
+        dbChecked = false;
       }
-    } catch {
-      dbChecked = false;
     }
 
     if (!safeUser && !dbChecked) {

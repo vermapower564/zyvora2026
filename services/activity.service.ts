@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { prisma } from '../lib/prisma';
+import { isDatabaseRecentlyOffline, markDatabaseOffline, prisma } from '../lib/prisma';
 
 export interface ActivityInput {
   actorId: string;
@@ -88,17 +88,21 @@ export class ActivityService {
   ];
 
   public static async logActivity(input: ActivityInput): Promise<void> {
-    try {
-      await prisma.activityLog.create({
-        data: input,
-      });
-    } catch {
-      this.activityStore.unshift({
-        ...input,
-        id: `act_${Date.now()}`,
-        createdAt: new Date().toISOString(),
-      });
+    if (!isDatabaseRecentlyOffline()) {
+      try {
+        await prisma.activityLog.create({
+          data: input,
+        });
+        return;
+      } catch {
+        markDatabaseOffline();
+      }
     }
+    this.activityStore.unshift({
+      ...input,
+      id: `act_${Date.now()}`,
+      createdAt: new Date().toISOString(),
+    });
   }
 
   public static async logInventoryEvent(input: InventoryEventInput): Promise<void> {

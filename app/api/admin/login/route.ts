@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { loginSchema } from '@/lib/validations';
 import { generateSessionToken, isAdminRole, setAuthCookie, verifyPassword } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
+import { isDatabaseRecentlyOffline, markDatabaseOffline, prisma } from '@/lib/prisma';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { findDemoAccount } from '@/lib/demo-accounts';
 
@@ -36,23 +36,26 @@ export async function POST(request: Request) {
     } | null = null;
 
     let dbChecked = false;
-    try {
-      const dbUser = await prisma.user.findUnique({
-        where: { email: normalizedEmail },
-      });
-      dbChecked = true;
-      if (dbUser && isAdminRole(dbUser.role) && verifyPassword(password, dbUser.password)) {
-        safeUser = {
-          id: dbUser.id,
-          email: dbUser.email,
-          name: dbUser.name,
-          role: dbUser.role,
-          createdAt: dbUser.createdAt.toISOString(),
-          updatedAt: dbUser.updatedAt.toISOString(),
-        };
+    if (!isDatabaseRecentlyOffline()) {
+      try {
+        const dbUser = await prisma.user.findUnique({
+          where: { email: normalizedEmail },
+        });
+        dbChecked = true;
+        if (dbUser && isAdminRole(dbUser.role) && verifyPassword(password, dbUser.password)) {
+          safeUser = {
+            id: dbUser.id,
+            email: dbUser.email,
+            name: dbUser.name,
+            role: dbUser.role,
+            createdAt: dbUser.createdAt.toISOString(),
+            updatedAt: dbUser.updatedAt.toISOString(),
+          };
+        }
+      } catch {
+        markDatabaseOffline();
+        dbChecked = false;
       }
-    } catch {
-      dbChecked = false;
     }
 
     if (!safeUser && !dbChecked) {

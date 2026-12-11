@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSessionFromRequest, getAuthorizedWorkspaces } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
+import { isDatabaseRecentlyOffline, markDatabaseOffline, prisma } from '@/lib/prisma';
 
 export async function GET(request: Request) {
   const session = await getSessionFromRequest(request);
@@ -23,29 +23,31 @@ export async function GET(request: Request) {
     updatedAt: string;
   } | null = null;
 
-  try {
-    const dbUser = await prisma.user.findUnique({
-      where: { id: session.id },
-      include: { sellerProfile: true },
-    });
-    if (dbUser) {
-      hasSellerProfile = !!dbUser.sellerProfile || dbUser.role === 'SELLER';
-      dbProfile = {
-        id: dbUser.id,
-        email: dbUser.email,
-        name: dbUser.name,
-        phone: dbUser.phone,
-        avatar: dbUser.avatar,
-        role: dbUser.role,
-        emailVerifiedAt: dbUser.emailVerifiedAt?.toISOString() || null,
-        phoneVerifiedAt: dbUser.phoneVerifiedAt?.toISOString() || null,
-        passwordChangedAt: dbUser.passwordChangedAt?.toISOString() || null,
-        createdAt: dbUser.createdAt.toISOString(),
-        updatedAt: dbUser.updatedAt.toISOString(),
-      };
+  if (!isDatabaseRecentlyOffline()) {
+    try {
+      const dbUser = await prisma.user.findUnique({
+        where: { id: session.id },
+        include: { sellerProfile: true },
+      });
+      if (dbUser) {
+        hasSellerProfile = !!dbUser.sellerProfile || dbUser.role === 'SELLER';
+        dbProfile = {
+          id: dbUser.id,
+          email: dbUser.email,
+          name: dbUser.name,
+          phone: dbUser.phone,
+          avatar: dbUser.avatar,
+          role: dbUser.role,
+          emailVerifiedAt: dbUser.emailVerifiedAt?.toISOString() || null,
+          phoneVerifiedAt: dbUser.phoneVerifiedAt?.toISOString() || null,
+          passwordChangedAt: dbUser.passwordChangedAt?.toISOString() || null,
+          createdAt: dbUser.createdAt.toISOString(),
+          updatedAt: dbUser.updatedAt.toISOString(),
+        };
+      }
+    } catch {
+      markDatabaseOffline();
     }
-  } catch {
-    // Fallback to token claims when DB is offline
   }
 
   const role = dbProfile?.role || session.role;

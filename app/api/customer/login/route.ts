@@ -6,7 +6,7 @@ import {
   verifyPassword,
 } from '@/lib/auth';
 import { normalizeIndianPhone, formatIndianPhoneE164 } from '@/lib/utils';
-import { prisma } from '@/lib/prisma';
+import { isDatabaseRecentlyOffline, markDatabaseOffline, prisma } from '@/lib/prisma';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { findDemoAccount } from '@/lib/demo-accounts';
 import { ActivityService } from '@/services/activity.service';
@@ -62,43 +62,46 @@ export async function POST(request: Request) {
     } | null = null;
 
     let dbChecked = false;
-    try {
-      const dbUser = isEmail
-        ? await prisma.user.findUnique({
-            where: { email: identifier.toLowerCase().trim() },
-            include: { sellerProfile: true },
-          })
-        : await prisma.user.findFirst({
-            where: {
-              OR: [
-                { phone: normalizedE164 },
-                { phone: normalizedDigits },
-                { phone: { contains: normalizedDigits } },
-              ],
-            },
-            include: { sellerProfile: true },
-          });
+    if (!isDatabaseRecentlyOffline()) {
+      try {
+        const dbUser = isEmail
+          ? await prisma.user.findUnique({
+              where: { email: identifier.toLowerCase().trim() },
+              include: { sellerProfile: true },
+            })
+          : await prisma.user.findFirst({
+              where: {
+                OR: [
+                  { phone: normalizedE164 },
+                  { phone: normalizedDigits },
+                  { phone: { contains: normalizedDigits } },
+                ],
+              },
+              include: { sellerProfile: true },
+            });
 
-      dbChecked = true;
-      if (dbUser && verifyPassword(password, dbUser.password)) {
-        await prisma.user.update({
-          where: { id: dbUser.id },
-          data: { lastLoginAt: new Date() },
-        });
-        safeUser = {
-          id: dbUser.id,
-          email: dbUser.email,
-          name: dbUser.name,
-          phone: dbUser.phone,
-          avatar: dbUser.avatar,
-          role: dbUser.role,
-          sellerId: dbUser.sellerProfile?.id,
-          createdAt: dbUser.createdAt.toISOString(),
-          updatedAt: dbUser.updatedAt.toISOString(),
-        };
+        dbChecked = true;
+        if (dbUser && verifyPassword(password, dbUser.password)) {
+          await prisma.user.update({
+            where: { id: dbUser.id },
+            data: { lastLoginAt: new Date() },
+          });
+          safeUser = {
+            id: dbUser.id,
+            email: dbUser.email,
+            name: dbUser.name,
+            phone: dbUser.phone,
+            avatar: dbUser.avatar,
+            role: dbUser.role,
+            sellerId: dbUser.sellerProfile?.id,
+            createdAt: dbUser.createdAt.toISOString(),
+            updatedAt: dbUser.updatedAt.toISOString(),
+          };
+        }
+      } catch {
+        markDatabaseOffline();
+        dbChecked = false;
       }
-    } catch {
-      dbChecked = false;
     }
 
     // Fallback to verified demo accounts only when DB is offline/unseeded
