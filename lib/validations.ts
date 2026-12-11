@@ -1,11 +1,19 @@
 import { z } from 'zod';
-import { isValidIndianPhone } from './utils';
+import { isValidEmailOrTenDigitPhone, isValidIndianPhone } from './utils';
 
 const indianPhoneField = z
   .string()
-  .min(10, 'Please enter a valid 10-digit Indian mobile number')
+  .trim()
   .refine((val) => isValidIndianPhone(val), {
-    message: 'Enter a valid 10-digit Indian mobile number starting with 6-9',
+    message: 'Mobile number must be exactly 10 digits',
+  });
+
+const identifierField = z
+  .string()
+  .trim()
+  .min(1, 'Please enter an email (with @) or a 10-digit mobile number')
+  .refine((val) => isValidEmailOrTenDigitPhone(val), {
+    message: 'Enter a valid email containing @ or an exact 10-digit mobile number',
   });
 
 const strongPasswordField = z
@@ -17,20 +25,20 @@ const strongPasswordField = z
   });
 
 export const loginSchema = z.object({
-  identifier: z.string().min(3, 'Please enter a valid email or 10-digit mobile number'),
+  identifier: identifierField,
   password: z.string().min(6, 'Password must be at least 6 characters'),
 });
 
 export const registerCustomerSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters').max(80),
-  email: z.string().email('Please enter a valid email address'),
+  email: z.string().trim().email('Please enter a valid email address containing @'),
   password: strongPasswordField,
   phone: indianPhoneField,
 });
 
 export const registerSellerSchema = z.object({
   name: z.string().min(2, 'Full name is required').max(80),
-  email: z.string().email('Valid business email is required'),
+  email: z.string().trim().email('Valid business email containing @ is required'),
   password: strongPasswordField,
   phone: indianPhoneField.optional(),
   storeName: z.string().min(3, 'Store name must be at least 3 characters').max(80),
@@ -44,11 +52,11 @@ export const registerSellerSchema = z.object({
 });
 
 export const forgotPasswordSchema = z.object({
-  identifier: z.string().min(3, 'Enter your registered email or mobile number'),
+  identifier: identifierField,
 });
 
 export const verifyOtpSchema = z.object({
-  identifier: z.string().min(3, 'Email or mobile number is required'),
+  identifier: identifierField,
   code: z.string().regex(/^\d{6}$/, 'Enter a valid 6-digit verification code'),
   purpose: z
     .enum([

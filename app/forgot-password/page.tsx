@@ -8,6 +8,7 @@ import { ZyvoraLogo } from '@/components/branding/zyvora-logo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useUIStore } from '@/store/ui-store';
+import { forgotPasswordSchema } from '@/lib/validations';
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
@@ -36,8 +37,9 @@ export default function ForgotPasswordPage() {
   const handleRequestOtp = async (e?: React.FormEvent) => {
     e?.preventDefault();
     setError(null);
-    if (!identifier.trim()) {
-      setError('Enter your registered email or mobile number.');
+    const parsed = forgotPasswordSchema.safeParse({ identifier });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0].message);
       return;
     }
 

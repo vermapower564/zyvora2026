@@ -34,25 +34,21 @@ export function formatDate(dateString: string | Date): string {
 }
 
 /**
- * Returns normalized 10-digit Indian mobile number (e.g. "9876543210").
+ * Returns normalized 10-digit mobile digits when valid (strips spaces, dashes, parentheses, and optional +91 prefix).
  */
 export function normalizeIndianPhone(phone: string): string {
   if (!phone) return '';
-  let cleaned = phone.replace(/[\s\-\(\)]/g, '');
+  const cleaned = phone.replace(/[\s\-\(\)]/g, '');
 
   if (cleaned.startsWith('+91')) {
-    cleaned = cleaned.substring(3);
-  } else if (cleaned.startsWith('91') && cleaned.length === 12) {
-    cleaned = cleaned.substring(2);
-  } else if (cleaned.startsWith('0') && cleaned.length === 11) {
-    cleaned = cleaned.substring(1);
+    return cleaned.substring(3);
   }
 
   return cleaned;
 }
 
 /**
- * Normalizes Indian mobile numbers to canonical E.164 "+91XXXXXXXXXX" format.
+ * Normalizes mobile numbers to canonical E.164 "+91XXXXXXXXXX" format.
  */
 export function formatIndianPhoneE164(phone: string): string {
   const digits = normalizeIndianPhone(phone);
@@ -61,11 +57,31 @@ export function formatIndianPhoneE164(phone: string): string {
 }
 
 /**
- * Checks if an Indian mobile number is valid (10 digits starting with 6-9).
+ * Enforces strictly 10 digits (e.g. 9876543210 or +91 9876543210).
  */
 export function isValidIndianPhone(phone: string): boolean {
   const digits = normalizeIndianPhone(phone);
-  return /^[6-9]\d{9}$/.test(digits);
+  return /^\d{10}$/.test(digits);
+}
+
+/**
+ * Checks that an email contains '@' and a valid domain structure.
+ */
+export function isValidEmailWithAt(email: string): boolean {
+  const trimmed = email.trim();
+  return trimmed.includes('@') && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed);
+}
+
+/**
+ * Validates that an auth identifier is either a valid email (with '@') or strictly a 10-digit mobile number.
+ */
+export function isValidEmailOrTenDigitPhone(identifier: string): boolean {
+  const trimmed = identifier.trim();
+  if (!trimmed) return false;
+  if (trimmed.includes('@')) {
+    return isValidEmailWithAt(trimmed);
+  }
+  return isValidIndianPhone(trimmed);
 }
 
 /**

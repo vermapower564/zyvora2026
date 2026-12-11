@@ -140,11 +140,12 @@ export default function CustomerRegisterPage() {
               error={errors.email}
             />
             <Input
-              label="Mobile Number (+91 India)"
+              label="Mobile Number (10 digits compulsory)"
               type="tel"
+              maxLength={10}
               placeholder="e.g. 9876543210"
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
               error={errors.phone}
             />
             <Input

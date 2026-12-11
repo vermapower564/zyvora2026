@@ -89,7 +89,7 @@ export default function CustomerLoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
-            label="Email or Mobile Number"
+            label="Email (@) or 10-Digit Mobile Number"
             type="text"
             placeholder="e.g. 9876543210 or user@example.com"
             value={identifier}
