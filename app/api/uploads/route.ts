@@ -1,8 +1,13 @@
 import { NextResponse } from 'next/server';
+import { getSessionFromRequest, isSellerOrAdminRole } from '@/lib/auth';
 
 export async function POST(request: Request) {
   try {
-    // Simulated cloud storage upload (AWS S3 / Cloudinary)
+    const session = await getSessionFromRequest(request);
+    if (!session || !isSellerOrAdminRole(session.role)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const mockImageUrls = [
       'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800',
       'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800',
@@ -16,7 +21,7 @@ export async function POST(request: Request) {
       url: randomUrl,
       publicId: `cloud_img_${Date.now()}`,
     });
-  } catch (error: any) {
+  } catch {
     return NextResponse.json({ error: 'Image upload failed' }, { status: 500 });
   }
 }

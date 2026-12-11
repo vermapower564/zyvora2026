@@ -4,13 +4,23 @@ import React, { useState, useEffect } from 'react';
 import { AppShell } from '@/components/layout/app-shell';
 import { HRMSService } from '@/services/hrms.service';
 import { AuditLog } from '@/types/hrms';
-import { ShieldAlert, Search, Activity, User, Store, ShoppingBag, RefreshCw, Filter } from 'lucide-react';
+import { ShieldAlert, Search, Activity, User, Store, ShoppingBag, RefreshCw } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
+
+interface ActivityEntry {
+  id?: string;
+  actorId: string;
+  actorName?: string;
+  actorRole: string;
+  action: string;
+  details: string;
+  createdAt?: string;
+}
 
 export default function AuditLogsPage() {
   const [activeTab, setActiveTab] = useState<'ACTIVITY_FEED' | 'SECURITY_AUDIT'>('ACTIVITY_FEED');
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
-  const [activities, setActivities] = useState<any[]>([]);
+  const [activities, setActivities] = useState<ActivityEntry[]>([]);
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -19,7 +29,7 @@ export default function AuditLogsPage() {
     try {
       const [aLogs, actRes] = await Promise.all([
         HRMSService.getAuditLogs(),
-        fetch('/api/admin/activity').then((r) => r.json()),
+        fetch('/api/admin/activity', { credentials: 'include' }).then((r) => r.json()),
       ]);
       setAuditLogs(aLogs);
       if (actRes.success && actRes.data) {
@@ -33,7 +43,25 @@ export default function AuditLogsPage() {
   };
 
   useEffect(() => {
-    fetchLogs();
+    let active = true;
+    Promise.all([
+      HRMSService.getAuditLogs(),
+      fetch('/api/admin/activity', { credentials: 'include' }).then((r) => r.json()),
+    ])
+      .then(([aLogs, actRes]) => {
+        if (!active) return;
+        setAuditLogs(aLogs);
+        if (actRes.success && actRes.data) {
+          setActivities(actRes.data);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const filteredActivities = activities.filter(

@@ -95,8 +95,8 @@ export default function ContactPage() {
         category: 'General Inquiry',
         message: '',
       });
-    } catch (err: any) {
-      setError(err.message || 'An error occurred while submitting your message.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'An error occurred while submitting your message.');
     } finally {
       setLoading(false);
     }

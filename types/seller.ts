@@ -9,7 +9,7 @@ export interface SellerProfile {
   rating: number;
   totalSales: number;
   commissionRate: number; // e.g. 0.10 for 10%
-  bankAccount: {
+  bankAccount?: {
     accountHolder: string;
     bankName: string;
     accountNumber: string;

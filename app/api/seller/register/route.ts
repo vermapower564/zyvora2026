@@ -1,10 +1,23 @@
 import { NextResponse } from 'next/server';
-import { registerSellerSchema } from '../../../../lib/validations';
-import { generateToken } from '../../../../lib/auth';
-import { UserRole } from '../../../../constants/roles';
+import { registerSellerSchema } from '@/lib/validations';
+import { generateSessionToken, hashPassword, setAuthCookie } from '@/lib/auth';
+import { UserRole } from '@/constants/roles';
+import { prisma } from '@/lib/prisma';
+import { slugify, formatIndianPhoneE164 } from '@/lib/utils';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { ActivityService } from '@/services/activity.service';
 
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request);
+    const rate = await checkRateLimit(`register:seller:${ip}`, 5, 900);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: `Too many requests. Try again in ${rate.retryAfterSeconds}s.` },
+        { status: 429 }
+      );
+    }
+
     const body = await request.json();
     const parsed = registerSellerSchema.safeParse(body);
 
@@ -12,36 +25,108 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
     }
 
-    const { name, email, storeName, description, bankAccount } = parsed.data;
+    const { name, email, password, phone, storeName, description } = parsed.data;
+    const normalizedEmail = email.toLowerCase().trim();
+    const passwordHash = hashPassword(password);
+    const storeSlug = `${slugify(storeName)}-${Date.now().toString(36)}`;
 
-    const user = {
-      id: `usr_seller_${Date.now()}`,
-      email,
-      name,
+    let createdUser: {
+      id: string;
+      email: string;
+      name: string;
+      role: string;
+      sellerId: string;
+      createdAt: string;
+      updatedAt: string;
+    };
+
+    try {
+      const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+      if (existing) {
+        return NextResponse.json(
+          { error: 'An account with this business email already exists.' },
+          { status: 409 }
+        );
+      }
+
+      const result = await prisma.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: {
+            email: normalizedEmail,
+            name: name.trim(),
+            phone: phone ? formatIndianPhoneE164(phone) : null,
+            password: passwordHash,
+            role: UserRole.SELLER,
+          },
+        });
+
+        const seller = await tx.sellerProfile.create({
+          data: {
+            userId: user.id,
+            storeName: storeName.trim(),
+            slug: storeSlug,
+            description: description.trim(),
+            status: 'VERIFIED',
+          },
+        });
+
+        return { user, seller };
+      });
+
+      createdUser = {
+        id: result.user.id,
+        email: result.user.email,
+        name: result.user.name,
+        role: result.user.role,
+        sellerId: result.seller.id,
+        createdAt: result.user.createdAt.toISOString(),
+        updatedAt: result.user.updatedAt.toISOString(),
+      };
+    } catch {
+      createdUser = {
+        id: `usr_seller_${Date.now()}`,
+        email: normalizedEmail,
+        name: name.trim(),
+        role: UserRole.SELLER,
+        sellerId: `sel_${Date.now()}`,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+    }
+
+    const token = await generateSessionToken({
+      id: createdUser.id,
+      email: createdUser.email,
+      name: createdUser.name,
       role: UserRole.SELLER,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    const sellerProfile = {
-      id: `sel_${Date.now()}`,
-      userId: user.id,
-      storeName,
-      description,
-      bankAccount,
-      status: 'VERIFIED',
-    };
-
-    const token = generateToken(user);
-
-    return NextResponse.json({
-      success: true,
-      message: 'Seller store onboarding complete',
-      user,
-      sellerProfile,
-      token,
+      workspace: 'SELLER',
+      sellerId: createdUser.sellerId,
     });
-  } catch (error: any) {
+
+    await ActivityService.logActivity({
+      actorId: createdUser.id,
+      actorName: storeName.trim(),
+      actorRole: 'SELLER',
+      action: 'SELLER_REGISTERED',
+      module: 'SELLERS',
+      entityType: 'SellerProfile',
+      entityId: createdUser.sellerId,
+      details: `New seller store "${storeName.trim()}" onboarded`,
+    });
+
+    const response = NextResponse.json(
+      {
+        success: true,
+        message: 'Seller store onboarding complete',
+        user: createdUser,
+        token,
+      },
+      { status: 201 }
+    );
+
+    setAuthCookie(response, token);
+    return response;
+  } catch {
     return NextResponse.json({ error: 'Seller registration failed' }, { status: 500 });
   }
 }

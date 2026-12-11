@@ -8,7 +8,6 @@ import { registerCustomerSchema } from '@/lib/validations';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useUIStore } from '@/store/ui-store';
-import { UserRole } from '@/types/user';
 import { Gift, Sparkles, CheckCircle2 } from 'lucide-react';
 import { ZyvoraLogo } from '@/components/branding/zyvora-logo';
 
@@ -22,11 +21,17 @@ export default function CustomerRegisterPage() {
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [welcomeOffer, setWelcomeOffer] = useState<{ code: string; discount: string; expiresDays: number } | null>(null);
+  const [welcomeOffer, setWelcomeOffer] = useState<{
+    code: string;
+    discount: string;
+    expiresDays: number;
+  } | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     const result = registerCustomerSchema.safeParse({ name, email, password, phone });
     if (!result.success) {
       const errMap: Record<string, string> = {};
@@ -42,42 +47,31 @@ export default function CustomerRegisterPage() {
     try {
       const res = await fetch('/api/customer/register', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, email, password, phone }),
       });
       const data = await res.json();
-      if (data.user && data.token) {
-        setUser(data.user, data.token);
-        if (data.welcomeCoupon) {
-          setWelcomeOffer({
-            code: data.welcomeCoupon.code,
-            discount: data.welcomeCoupon.discount,
-            expiresDays: 7,
-          });
-        } else {
-          router.push('/customer/account');
-        }
-        addToast('Account registered successfully! Welcome to ZYVORA.', 'success');
+
+      if (!res.ok || !data.success) {
+        const msg = data.error || 'Registration failed. Please check your details.';
+        setFormError(msg);
+        addToast(msg, 'error');
         return;
       }
-      setUser(
-        {
-          id: `cust_${Date.now()}`,
-          email,
-          phone,
-          name,
-          role: UserRole.CUSTOMER,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        },
-        'mock_jwt_token'
-      );
-      setWelcomeOffer({
-        code: 'WELCOMEZYVORA',
-        discount: '₹200 OFF on your first purchase above ₹999',
-        expiresDays: 7,
-      });
-      addToast('Account registered successfully! Welcome to ZYVORA.', 'success');
+
+      if (data.user && data.token) {
+        setUser(data.user, data.token);
+        setWelcomeOffer({
+          code: data.welcomeCoupon?.code || 'WELCOMEZYVORA',
+          discount: data.welcomeCoupon?.discount || '₹200 OFF on your first purchase above ₹999',
+          expiresDays: 7,
+        });
+        addToast('Account registered successfully! Welcome to ZYVORA.', 'success');
+      }
+    } catch {
+      setFormError('Network error while creating your account.');
+      addToast('Network error during registration.', 'error');
     } finally {
       setIsLoading(false);
     }
@@ -89,20 +83,34 @@ export default function CustomerRegisterPage() {
         <div className="text-center space-y-3 flex flex-col items-center">
           <ZyvoraLogo theme="dark" variant="full" />
           <h1 className="text-2xl font-black text-white pt-2">Create Your ZYVORA Account</h1>
-          <p className="text-xs text-zinc-400">Join ZYVORA India for luxury shopping, UPI payments & buyer guarantee</p>
+          <p className="text-xs text-zinc-400">
+            Join ZYVORA India for luxury shopping, UPI payments &amp; buyer guarantee
+          </p>
         </div>
+
+        {formError && (
+          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-400 font-medium">
+            {formError}
+          </div>
+        )}
 
         {welcomeOffer ? (
           <div className="p-6 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-center space-y-4">
             <CheckCircle2 className="w-12 h-12 text-amber-400 mx-auto" />
             <h3 className="text-xl font-bold text-white">Welcome to ZYVORA, {name}!</h3>
-            <p className="text-xs text-zinc-300">Your account has been created successfully. Here is your exclusive welcome offer:</p>
-            
+            <p className="text-xs text-zinc-300">
+              Your account has been created successfully. Here is your exclusive welcome offer:
+            </p>
+
             <div className="p-4 rounded-xl bg-zinc-950 border border-dashed border-amber-500/50 space-y-1">
               <div className="text-xs text-zinc-400 uppercase tracking-wider">Welcome Promo Code</div>
-              <div className="text-2xl font-black text-amber-400 tracking-widest">{welcomeOffer.code}</div>
+              <div className="text-2xl font-black text-amber-400 tracking-widest">
+                {welcomeOffer.code}
+              </div>
               <div className="text-xs font-semibold text-zinc-200">{welcomeOffer.discount}</div>
-              <div className="text-[11px] text-zinc-500">Valid for 7 days after registration</div>
+              <div className="text-[11px] text-zinc-500">
+                Valid for {welcomeOffer.expiresDays} days after registration
+              </div>
             </div>
 
             <Button
@@ -140,7 +148,7 @@ export default function CustomerRegisterPage() {
               error={errors.phone}
             />
             <Input
-              label="Password"
+              label="Password (min 8 chars, letters + numbers)"
               type="password"
               placeholder="••••••••"
               value={password}
@@ -153,7 +161,12 @@ export default function CustomerRegisterPage() {
               <span>Includes ₹200 Welcome Offer Coupon on your first purchase!</span>
             </div>
 
-            <Button type="submit" isLoading={isLoading} size="lg" className="w-full mt-2 bg-amber-500 hover:bg-amber-600 text-zinc-950 font-bold">
+            <Button
+              type="submit"
+              isLoading={isLoading}
+              size="lg"
+              className="w-full mt-2 bg-amber-500 hover:bg-amber-600 text-zinc-950 font-bold"
+            >
               Create Account
             </Button>
           </form>

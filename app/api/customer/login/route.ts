@@ -1,12 +1,33 @@
 import { NextResponse } from 'next/server';
 import { loginSchema } from '@/lib/validations';
-import { generateToken } from '@/lib/auth';
-import { normalizeIndianPhone } from '@/lib/utils';
+import {
+  generateSessionToken,
+  setAuthCookie,
+  verifyPassword,
+} from '@/lib/auth';
+import { normalizeIndianPhone, formatIndianPhoneE164 } from '@/lib/utils';
 import { prisma } from '@/lib/prisma';
-import { UserRole } from '@/types/user';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { findDemoAccount } from '@/lib/demo-accounts';
+import { ActivityService } from '@/services/activity.service';
 
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request);
+    const rate = await checkRateLimit(`login:customer:${ip}`, 15, 300);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: 'RATE_LIMITED',
+            message: `Too many login attempts. Please wait ${rate.retryAfterSeconds}s.`,
+          },
+        },
+        { status: 429 }
+      );
+    }
+
     const body = await request.json();
     const parsed = loginSchema.safeParse(body);
 
@@ -23,63 +44,126 @@ export async function POST(request: Request) {
       );
     }
 
-    const { identifier } = parsed.data;
+    const { identifier, password } = parsed.data;
     const isEmail = identifier.includes('@');
-    const normalizedPhone = !isEmail ? normalizeIndianPhone(identifier) : '';
+    const normalizedDigits = !isEmail ? normalizeIndianPhone(identifier) : '';
+    const normalizedE164 = !isEmail ? formatIndianPhoneE164(identifier) : '';
 
-    let user: any = null;
+    let safeUser: {
+      id: string;
+      email: string;
+      name: string;
+      phone: string | null;
+      avatar: string | null;
+      role: string;
+      sellerId?: string;
+      createdAt: string;
+      updatedAt: string;
+    } | null = null;
 
+    let dbChecked = false;
     try {
-      if (isEmail) {
-        user = await prisma.user.findUnique({
-          where: { email: identifier.toLowerCase().trim() },
+      const dbUser = isEmail
+        ? await prisma.user.findUnique({
+            where: { email: identifier.toLowerCase().trim() },
+            include: { sellerProfile: true },
+          })
+        : await prisma.user.findFirst({
+            where: {
+              OR: [
+                { phone: normalizedE164 },
+                { phone: normalizedDigits },
+                { phone: { contains: normalizedDigits } },
+              ],
+            },
+            include: { sellerProfile: true },
+          });
+
+      dbChecked = true;
+      if (dbUser && verifyPassword(password, dbUser.password)) {
+        await prisma.user.update({
+          where: { id: dbUser.id },
+          data: { lastLoginAt: new Date() },
         });
-      } else {
-        user = await prisma.user.findFirst({
-          where: {
-            phone: { contains: normalizedPhone },
-          },
-        });
+        safeUser = {
+          id: dbUser.id,
+          email: dbUser.email,
+          name: dbUser.name,
+          phone: dbUser.phone,
+          avatar: dbUser.avatar,
+          role: dbUser.role,
+          sellerId: dbUser.sellerProfile?.id,
+          createdAt: dbUser.createdAt.toISOString(),
+          updatedAt: dbUser.updatedAt.toISOString(),
+        };
       }
     } catch {
-      // In-memory fallback lookup for dev resilience
-      user = {
-        id: 'usr_customer_demo_1',
-        email: isEmail ? identifier : `${normalizedPhone}@zyvora.in`,
-        name: 'Roushan Kumar',
-        phone: !isEmail ? normalizedPhone : '+91 9876543210',
-        role: UserRole.CUSTOMER,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      dbChecked = false;
     }
 
-    if (!user) {
+    // Fallback to verified demo accounts only when DB is offline/unseeded
+    if (!safeUser && !dbChecked) {
+      const demo = findDemoAccount(identifier, normalizedDigits);
+      if (demo && verifyPassword(password, demo.passwordHash)) {
+        safeUser = {
+          id: demo.id,
+          email: demo.email,
+          name: demo.name,
+          phone: demo.phone,
+          avatar: null,
+          role: demo.role,
+          sellerId: demo.sellerId,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+      }
+    }
+
+    if (!safeUser) {
       return NextResponse.json(
         {
           success: false,
           error: {
             code: 'INVALID_CREDENTIALS',
-            message: 'Invalid email/mobile number or password',
+            message: 'Invalid email/mobile number or password.',
           },
         },
         { status: 401 }
       );
     }
 
-    // Scrub password before token generation
-    const { password: userPassword, ...safeUser } = user;
-    const token = generateToken(safeUser);
+    const token = await generateSessionToken({
+      id: safeUser.id,
+      email: safeUser.email,
+      name: safeUser.name,
+      role: safeUser.role,
+      workspace: safeUser.role,
+      sellerId: safeUser.sellerId,
+    });
 
-    return NextResponse.json({
+    await ActivityService.logActivity({
+      actorId: safeUser.id,
+      actorName: safeUser.name,
+      actorRole: safeUser.role,
+      action: 'USER_LOGIN',
+      module: 'AUTH',
+      details: `Authenticated via ${isEmail ? 'email' : 'mobile'}`,
+    });
+
+    const response = NextResponse.json({
       success: true,
       message: 'Login successful',
+      user: safeUser,
+      token,
       data: {
         user: safeUser,
         token,
       },
     });
-  } catch (error: any) {
+
+    setAuthCookie(response, token);
+    return response;
+  } catch {
     return NextResponse.json(
       {
         success: false,

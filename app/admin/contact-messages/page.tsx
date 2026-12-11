@@ -1,18 +1,13 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { AppShell } from '@/components/layout/app-shell';
 import {
   MessageSquare,
   Search,
   Filter,
-  CheckCircle2,
-  Clock,
-  AlertTriangle,
-  UserCheck,
   RefreshCw,
   Mail,
-  Phone,
   Tag,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -39,14 +34,14 @@ export default function AdminContactMessagesPage() {
   const [selectedMsg, setSelectedMsg] = useState<ContactMsg | null>(null);
   const [updating, setUpdating] = useState(false);
 
-  const fetchMessages = async () => {
+  const fetchMessages = useCallback(async () => {
     setLoading(true);
     try {
       const query = new URLSearchParams();
       if (search) query.append('search', search);
       if (statusFilter) query.append('status', statusFilter);
 
-      const res = await fetch(`/api/contact?${query.toString()}`);
+      const res = await fetch(`/api/contact?${query.toString()}`, { credentials: 'include' });
       const data = await res.json();
       if (data.success) {
         setMessages(data.data);
@@ -56,10 +51,28 @@ export default function AdminContactMessagesPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [search, statusFilter]);
 
   useEffect(() => {
-    fetchMessages();
+    let active = true;
+    const query = new URLSearchParams();
+    if (search) query.append('search', search);
+    if (statusFilter) query.append('status', statusFilter);
+
+    fetch(`/api/contact?${query.toString()}`, { credentials: 'include' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (active && data.success) {
+          setMessages(data.data);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [search, statusFilter]);
 
   const handleUpdateStatus = async (id: string, newStatus: string, newPriority?: string) => {

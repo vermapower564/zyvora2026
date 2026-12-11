@@ -20,9 +20,9 @@ export default async function SellerSettingsPage() {
         <div className="p-8 rounded-3xl bg-zinc-900 border border-zinc-800 space-y-6 max-w-2xl">
           <Input label="Store Name" defaultValue={seller?.storeName} />
           <Input label="Store Description" defaultValue={seller?.description} />
-          <Input label="Bank Account Holder" defaultValue={seller?.bankAccount.accountHolder} />
-          <Input label="Bank Name" defaultValue={seller?.bankAccount.bankName} />
-          <Input label="Account Number" defaultValue={seller?.bankAccount.accountNumber} />
+          <Input label="Bank Account Holder" defaultValue={seller?.bankAccount?.accountHolder || ''} />
+          <Input label="Bank Name" defaultValue={seller?.bankAccount?.bankName || ''} />
+          <Input label="Account Number" defaultValue={seller?.bankAccount?.accountNumber || ''} />
 
           <Button size="lg" className="w-full">Save Store Settings</Button>
         </div>

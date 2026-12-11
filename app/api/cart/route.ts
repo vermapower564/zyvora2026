@@ -9,13 +9,13 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
+    const body = (await request.json()) as Record<string, unknown>;
     return NextResponse.json({
       success: true,
       message: 'Item added to server cart state',
       item: body,
     });
-  } catch (error: any) {
+  } catch {
     return NextResponse.json({ error: 'Cart operation failed' }, { status: 500 });
   }
 }

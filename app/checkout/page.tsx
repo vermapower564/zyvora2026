@@ -7,16 +7,14 @@ import { formatCurrency } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { checkoutAddressSchema } from '@/lib/validations';
-import { OrderService } from '@/services/order.service';
-import { PaymentService } from '@/services/payment.service';
 import { useUIStore } from '@/store/ui-store';
+import { useAuth } from '@/hooks/useAuth';
 import { ShieldCheck, CreditCard, CheckCircle2, Lock, Smartphone, Building, Banknote } from 'lucide-react';
-import { OrderStatus } from '@/constants/order-status';
-import { PaymentStatus } from '@/constants/payment-status';
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { items, subtotal, tax, shipping, discount, total, clearCart } = useCart();
+  const { items, appliedCoupon, subtotal, tax, shipping, discount, total, clearCart } = useCart();
+  const { isAuthenticated } = useAuth();
   const { addToast } = useUIStore();
 
   const [step, setStep] = useState<1 | 2>(1);
@@ -52,55 +50,66 @@ export default function CheckoutPage() {
   };
 
   const handlePlaceOrder = async () => {
+    if (!isAuthenticated) {
+      addToast('Please sign in to complete your order.', 'info');
+      router.push('/customer/login');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      // 1. Process payment via simulated Razorpay/UPI gateway
-      const paymentRes = await PaymentService.processPayment(
-        'temp_ord',
-        total,
-        paymentProvider === 'UPI' ? 'STRIPE' : paymentProvider === 'COD' ? 'COD' : 'STRIPE'
-      );
+      const paymentMethodLabel =
+        paymentProvider === 'UPI'
+          ? `UPI (${upiId || 'GPay / PhonePe'})`
+          : paymentProvider === 'CARD'
+          ? 'RuPay / Credit / Debit Card'
+          : paymentProvider === 'NET_BANKING'
+          ? 'Net Banking (HDFC / SBI / ICICI)'
+          : 'Cash on Delivery (COD)';
 
-      // 2. Create Order in service
-      const newOrder = await OrderService.createOrder({
-        userId: 'usr_demo_customer_1',
-        customerName: address.fullName,
-        customerEmail: 'customer@zyvora.in',
-        items: items.map((i) => ({
-          id: `item_${Date.now()}_${i.product.id}`,
-          productId: i.product.id,
-          product: i.product,
-          quantity: i.quantity,
-          price: i.product.price,
-          sellerId: i.product.sellerId,
-        })),
-        shippingAddress: {
-          id: `addr_${Date.now()}`,
-          userId: 'usr_demo_customer_1',
-          ...address,
-          isDefault: true,
-        },
-        status: OrderStatus.PROCESSING,
-        paymentStatus: paymentProvider === 'COD' ? PaymentStatus.PENDING : PaymentStatus.PAID,
-        paymentMethod:
-          paymentProvider === 'UPI'
-            ? `UPI (${upiId || 'GPay / PhonePe'})`
-            : paymentProvider === 'CARD'
-            ? 'RuPay / Credit / Debit Card'
-            : paymentProvider === 'NET_BANKING'
-            ? 'Net Banking (HDFC / SBI / ICICI)'
-            : 'Cash on Delivery (COD)',
-        subtotal,
-        tax,
-        shippingFee: shipping,
-        discount,
-        totalAmount: total,
+      const orderRes = await fetch('/api/orders', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: items.map((i) => ({
+            productId: i.product.id,
+            quantity: i.quantity,
+          })),
+          shippingAddress: address,
+          paymentMethod: paymentMethodLabel,
+          couponCode: appliedCoupon,
+        }),
+      });
+
+      const orderData = await orderRes.json();
+      if (orderRes.status === 401) {
+        addToast('Your session expired. Please sign in again.', 'error');
+        router.push('/customer/login');
+        return;
+      }
+      if (!orderRes.ok || !orderData.success) {
+        addToast(orderData.error || 'Could not create order.', 'error');
+        return;
+      }
+
+      const createdOrder = orderData.data;
+
+      await fetch('/api/payments', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: createdOrder.id,
+          amount: createdOrder.totalAmount,
+          provider: paymentProvider,
+        }),
       });
 
       clearCart();
       addToast('Order placed successfully! Redirecting to tracking...', 'success');
-      router.push(`/customer/orders/${newOrder.id}`);
-    } catch (err: any) {
+      router.push(`/customer/orders/${createdOrder.id}`);
+    } catch {
       addToast('Payment error occurred. Please try again.', 'error');
     } finally {
       setIsSubmitting(false);
@@ -111,14 +120,15 @@ export default function CheckoutPage() {
     return (
       <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
         <h2 className="text-2xl font-bold text-white">No items to checkout</h2>
-        <Button onClick={() => router.push('/products')} className="bg-amber-500 hover:bg-amber-600 text-zinc-950 font-bold">Return to Shop</Button>
+        <Button onClick={() => router.push('/products')} className="bg-amber-500 hover:bg-amber-600 text-zinc-950 font-bold">
+          Return to Shop
+        </Button>
       </div>
     );
   }
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8 bg-zinc-950 min-h-screen text-zinc-100">
-      {/* Checkout Progress Bar */}
       <div className="flex items-center justify-center gap-4 max-w-md mx-auto">
         <div
           className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold ${
@@ -138,7 +148,6 @@ export default function CheckoutPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
-        {/* Step Forms */}
         <div className="lg:col-span-2 space-y-8">
           {step === 1 ? (
             <form onSubmit={handleNextStep} className="p-8 rounded-3xl bg-zinc-900 border border-zinc-800 space-y-6">
@@ -194,7 +203,7 @@ export default function CheckoutPage() {
               </div>
 
               <Button type="submit" size="lg" className="w-full mt-4 bg-amber-500 hover:bg-amber-600 text-zinc-950 font-bold">
-                Continue to Payment & Review
+                Continue to Payment &amp; Review
               </Button>
             </form>
           ) : (
@@ -204,7 +213,6 @@ export default function CheckoutPage() {
               </h2>
 
               <div className="space-y-3">
-                {/* UPI */}
                 <div
                   onClick={() => setPaymentProvider('UPI')}
                   className={`p-4 rounded-2xl border cursor-pointer transition-all flex items-center justify-between ${
@@ -236,7 +244,6 @@ export default function CheckoutPage() {
                   </div>
                 )}
 
-                {/* RuPay / Card */}
                 <div
                   onClick={() => setPaymentProvider('CARD')}
                   className={`p-4 rounded-2xl border cursor-pointer transition-all flex items-center justify-between ${
@@ -255,7 +262,6 @@ export default function CheckoutPage() {
                   {paymentProvider === 'CARD' && <CheckCircle2 className="w-5 h-5 text-amber-400" />}
                 </div>
 
-                {/* Net Banking */}
                 <div
                   onClick={() => setPaymentProvider('NET_BANKING')}
                   className={`p-4 rounded-2xl border cursor-pointer transition-all flex items-center justify-between ${
@@ -268,13 +274,12 @@ export default function CheckoutPage() {
                     <Building className="w-5 h-5 text-amber-400" />
                     <div>
                       <h4 className="text-sm font-bold text-white">Net Banking (All Indian Banks)</h4>
-                      <p className="text-xs text-zinc-400">HDFC, ICICI, SBI, Axis, Kotak & 50+ banks</p>
+                      <p className="text-xs text-zinc-400">HDFC, ICICI, SBI, Axis, Kotak &amp; 50+ banks</p>
                     </div>
                   </div>
                   {paymentProvider === 'NET_BANKING' && <CheckCircle2 className="w-5 h-5 text-amber-400" />}
                 </div>
 
-                {/* Cash on Delivery */}
                 <div
                   onClick={() => setPaymentProvider('COD')}
                   className={`p-4 rounded-2xl border cursor-pointer transition-all flex items-center justify-between ${
@@ -305,14 +310,13 @@ export default function CheckoutPage() {
                   className="w-2/3 bg-amber-500 hover:bg-amber-600 text-zinc-950 font-bold gap-2"
                 >
                   <Lock className="w-4 h-4" />
-                  <span>Pay {formatCurrency(total)} & Complete Order</span>
+                  <span>Pay {formatCurrency(total)} &amp; Complete Order</span>
                 </Button>
               </div>
             </div>
           )}
         </div>
 
-        {/* Order Summary Sidebar */}
         <div className="space-y-6">
           <div className="p-6 rounded-3xl bg-zinc-900 border border-zinc-800 space-y-4 shadow-xl">
             <h3 className="text-lg font-bold text-white border-b border-zinc-800 pb-3">Order Summary</h3>
@@ -359,7 +363,7 @@ export default function CheckoutPage() {
 
           <div className="p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800 flex items-center gap-3 text-xs text-zinc-400">
             <ShieldCheck className="w-8 h-8 text-amber-400 shrink-0" />
-            <span>Backed by 100% ZYVORA India Buyer Guarantee & 14-day return protection.</span>
+            <span>Backed by 100% ZYVORA India Buyer Guarantee &amp; 14-day return protection.</span>
           </div>
         </div>
       </div>

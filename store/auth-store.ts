@@ -2,80 +2,109 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { User } from '../types/user';
 import { UserRole } from '../constants/roles';
+import { getAuthorizedWorkspaces } from '../lib/token';
 
 interface AuthState {
   user: User | null;
   token: string | null;
   isAuthenticated: boolean;
+  workspace: string | null;
+  authorizedWorkspaces: string[];
   setUser: (user: User | null, token?: string) => void;
-  logout: () => void;
-  switchRole: (role: UserRole) => void;
+  refreshSession: () => Promise<void>;
+  logout: () => Promise<void>;
+  switchRole: (role: UserRole | string) => Promise<boolean>;
 }
 
 export const useAuthStore = create<AuthState>()(
   persist(
-    (set) => ({
-      user: {
-        id: 'usr_demo_customer_1',
-        email: 'customer@zyvora.com',
-        name: 'Alex Mercer',
-        role: UserRole.CUSTOMER,
-        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
-        phone: '+1 (555) 234-5678',
-        createdAt: '2026-01-15T08:00:00.000Z',
-        updatedAt: '2026-01-15T08:00:00.000Z',
-      },
-      token: 'demo_jwt_token_sample',
-      isAuthenticated: true,
+    (set, get) => ({
+      user: null,
+      token: null,
+      isAuthenticated: false,
+      workspace: null,
+      authorizedWorkspaces: [],
 
       setUser: (user, token) =>
         set((state) => ({
           user,
           token: token !== undefined ? token : state.token,
           isAuthenticated: !!user,
+          workspace: user ? user.role : null,
+          authorizedWorkspaces: user ? getAuthorizedWorkspaces(user.role, user.role === 'SELLER') : [],
         })),
 
-      logout: () =>
+      refreshSession: async () => {
+        try {
+          const res = await fetch('/api/auth/me', { credentials: 'include' });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data.authenticated && data.user) {
+            set({
+              user: data.user,
+              isAuthenticated: true,
+              workspace: data.workspace || data.user.role,
+              authorizedWorkspaces: data.authorizedWorkspaces || getAuthorizedWorkspaces(data.user.role),
+            });
+          } else {
+            set({
+              user: null,
+              token: null,
+              isAuthenticated: false,
+              workspace: null,
+              authorizedWorkspaces: [],
+            });
+          }
+        } catch {
+          // Keep current state on transient network failure
+        }
+      },
+
+      logout: async () => {
+        try {
+          await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+        } catch {
+          // Proceed with local state cleanup
+        }
         set({
           user: null,
           token: null,
           isAuthenticated: false,
-        }),
+          workspace: null,
+          authorizedWorkspaces: [],
+        });
+      },
 
-      switchRole: async (role: UserRole) => {
+      switchRole: async (role: UserRole | string) => {
         try {
+          const currentToken = get().token;
           const res = await fetch('/api/auth/switch-role', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(currentToken ? { Authorization: `Bearer ${currentToken}` } : {}),
+            },
             body: JSON.stringify({ targetRole: role }),
           });
+          if (!res.ok) {
+            return false;
+          }
           const data = await res.json();
           if (data.user && data.token) {
-            if (typeof document !== 'undefined') {
-              document.cookie = `zyvora_token=${data.token}; path=/; max-age=604800`;
-            }
-            set({ user: data.user, token: data.token, isAuthenticated: true });
-            return;
+            set({
+              user: data.user,
+              token: data.token,
+              isAuthenticated: true,
+              workspace: data.workspace || role,
+              authorizedWorkspaces: data.authorizedWorkspaces || get().authorizedWorkspaces,
+            });
+            return true;
           }
+          return false;
         } catch {
-          // Fallback
+          return false;
         }
-        set((state) => {
-          const updatedUser = state.user
-            ? { ...state.user, role }
-            : {
-                id: 'usr_demo_switched',
-                email: `${role.toLowerCase()}@zyvora.com`,
-                name: `Demo ${role}`,
-                role,
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              };
-          return {
-            user: updatedUser,
-            isAuthenticated: true,
-          };
-        });
       },
     }),
     {

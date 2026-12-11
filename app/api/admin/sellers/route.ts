@@ -1,14 +1,60 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getSessionFromRequest, isAdminRole } from '@/lib/auth';
 
 export async function GET(request: Request) {
   try {
+    const session = await getSessionFromRequest(request);
+    if (!session) {
+      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    }
+    if (!isAdminRole(session.role)) {
+      return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
+    }
+
+    try {
+      const dbSellers = await prisma.sellerProfile.findMany({
+        include: {
+          user: { select: { name: true, email: true, phone: true } },
+          products: true,
+          payouts: true,
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      if (dbSellers.length > 0) {
+        return NextResponse.json({
+          success: true,
+          data: dbSellers.map((s) => ({
+            id: s.id,
+            storeName: s.storeName,
+            owner: s.user.name,
+            email: s.user.email,
+            phone: s.user.phone || 'N/A',
+            verificationStatus: s.status,
+            registrationDate: s.createdAt.toISOString().split('T')[0],
+            totalProducts: s.products.length,
+            activeProducts: s.products.filter((p) => p.stock > 0).length,
+            lowStockProducts: s.products.filter((p) => p.stock > 0 && p.stock <= 10).length,
+            outOfStockProducts: s.products.filter((p) => p.stock === 0).length,
+            totalOrders: s.totalSales,
+            rating: s.rating,
+            pendingPayout: s.payouts
+              .filter((p) => p.status === 'PENDING')
+              .reduce((sum, p) => sum + p.amount, 0),
+          })),
+        });
+      }
+    } catch {
+      // Fallback
+    }
+
     const sellers = [
       {
-        id: 'sel_tech_1',
+        id: 'sel_tech',
         storeName: 'Aura Sound Labs',
         owner: 'Vikramaditya Rao',
-        email: 'seller@aurasound.in',
+        email: 'vendor@aurasound.com',
         phone: '+91 9988776655',
         verificationStatus: 'VERIFIED',
         registrationDate: '2025-11-10',
@@ -20,13 +66,13 @@ export async function GET(request: Request) {
         unitsSold: 210,
         revenue: 479950,
         commissionPaid: 47995,
-        pendingPayout: 12500,
+        pendingPayout: 48500,
         rating: 4.9,
         reviewsCount: 128,
-        lastActivity: 'Inventory restocked by 10 units (3 hours ago)',
+        lastActivity: 'Inventory restocked',
       },
       {
-        id: 'sel_fashion_1',
+        id: 'sel_fashion',
         storeName: 'Veloce Luxury Wear',
         owner: 'Ananya Roy',
         email: 'store@velocefashion.in',
@@ -41,10 +87,10 @@ export async function GET(request: Request) {
         unitsSold: 92,
         revenue: 295000,
         commissionPaid: 29500,
-        pendingPayout: 8400,
+        pendingPayout: 18400,
         rating: 4.8,
         reviewsCount: 84,
-        lastActivity: 'Shipped order #ZYV-881921 (5 hours ago)',
+        lastActivity: 'Shipped order #ZYV-881921',
       },
     ];
 
@@ -52,7 +98,7 @@ export async function GET(request: Request) {
       success: true,
       data: sellers,
     });
-  } catch (error: any) {
+  } catch {
     return NextResponse.json(
       {
         success: false,

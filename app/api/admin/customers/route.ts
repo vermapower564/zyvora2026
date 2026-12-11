@@ -1,18 +1,68 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { ActivityService } from '@/services/activity.service';
+import { getSessionFromRequest, isAdminRole } from '@/lib/auth';
 
 export async function GET(request: Request) {
   try {
+    const session = await getSessionFromRequest(request);
+    if (!session) {
+      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    }
+    if (!isAdminRole(session.role)) {
+      return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
+    }
+
     const { searchParams } = new URL(request.url);
     const query = searchParams.get('q')?.toLowerCase() || '';
 
-    // Mock/DB Customer monitoring dataset
+    try {
+      const dbUsers = await prisma.user.findMany({
+        where: { role: 'CUSTOMER' },
+        include: {
+          orders: true,
+          reviews: true,
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      if (dbUsers.length > 0) {
+        const mapped = dbUsers
+          .map((u) => ({
+            id: u.id,
+            name: u.name,
+            email: u.email,
+            phone: u.phone || 'N/A',
+            registrationDate: u.createdAt.toISOString().split('T')[0],
+            accountStatus: u.status,
+            totalOrders: u.orders.length,
+            completedOrders: u.orders.filter((o) => o.status === 'DELIVERED').length,
+            cancelledOrders: u.orders.filter((o) => o.status === 'CANCELLED').length,
+            returnedOrders: u.orders.filter((o) => o.status === 'RETURNED').length,
+            totalSpending: u.orders.reduce((s, o) => s + o.totalAmount, 0),
+            reviewsCount: u.reviews.length,
+            lastActivity: u.lastLoginAt
+              ? `Last login ${u.lastLoginAt.toISOString().split('T')[0]}`
+              : 'Registered customer',
+          }))
+          .filter(
+            (c) =>
+              !query ||
+              c.name.toLowerCase().includes(query) ||
+              c.email.toLowerCase().includes(query) ||
+              c.phone.includes(query)
+          );
+
+        return NextResponse.json({ success: true, data: mapped });
+      }
+    } catch {
+      // Fallback
+    }
+
     const customers = [
       {
-        id: 'usr_cust_101',
+        id: 'usr_demo_customer_1',
         name: 'Roushan Kumar',
-        email: 'roushan@zyvora.in',
+        email: 'customer@zyvora.com',
         phone: '+91 9876543210',
         registrationDate: '2026-01-15',
         accountStatus: 'ACTIVE',
@@ -20,10 +70,10 @@ export async function GET(request: Request) {
         completedOrders: 4,
         cancelledOrders: 1,
         returnedOrders: 0,
-        totalSpending: 12499,
+        totalSpending: 46998,
         reviewsCount: 3,
         couponsUsed: ['WELCOMEZYVORA'],
-        lastActivity: 'Order placed #ZYV-881920 (2 hours ago)',
+        lastActivity: 'Order placed #ZYV-881920',
       },
       {
         id: 'usr_cust_102',
@@ -36,10 +86,10 @@ export async function GET(request: Request) {
         completedOrders: 2,
         cancelledOrders: 0,
         returnedOrders: 0,
-        totalSpending: 5490,
+        totalSpending: 15490,
         reviewsCount: 1,
         couponsUsed: ['WELCOMEZYVORA'],
-        lastActivity: 'Product review submitted (1 day ago)',
+        lastActivity: 'Product review submitted',
       },
     ];
 
@@ -50,11 +100,8 @@ export async function GET(request: Request) {
         c.phone.includes(query)
     );
 
-    return NextResponse.json({
-      success: true,
-      data: filtered,
-    });
-  } catch (error: any) {
+    return NextResponse.json({ success: true, data: filtered });
+  } catch {
     return NextResponse.json(
       {
         success: false,

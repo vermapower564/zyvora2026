@@ -70,8 +70,8 @@ export default async function HomePage() {
               <Truck className="w-6 h-6" />
             </div>
             <div>
-              <h4 className="font-bold text-sm text-white">Free Worldwide Express</h4>
-              <p className="text-xs text-zinc-400">Complimentary on orders over $150</p>
+              <h4 className="font-bold text-sm text-white">Free India Express</h4>
+              <p className="text-xs text-zinc-400">Complimentary on orders over ₹1,499</p>
             </div>
           </div>
 
@@ -101,7 +101,7 @@ export default async function HomePage() {
             </div>
             <div>
               <h4 className="font-bold text-sm text-white">Instant Checkout</h4>
-              <p className="text-xs text-zinc-400">Powered by Stripe & PayPal</p>
+              <p className="text-xs text-zinc-400">UPI, RuPay, Cards &amp; NetBanking</p>
             </div>
           </div>
         </div>

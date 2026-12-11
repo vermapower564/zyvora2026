@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Product, Category } from '../../types/product';
 import { productSchema } from '../../lib/validations';
 import { Input } from '../ui/input';
@@ -8,10 +8,21 @@ import { Select } from '../ui/select';
 import { Button } from '../ui/button';
 import { Modal } from '../ui/modal';
 
+export interface ProductFormSubmitData {
+  id?: string;
+  title: string;
+  description: string;
+  price: number;
+  originalPrice?: number;
+  stock: number;
+  categoryId: string;
+  images: string[];
+}
+
 export interface ProductFormModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (data: any) => Promise<void>;
+  onSubmit: (data: ProductFormSubmitData) => Promise<void>;
   productToEdit?: Product | null;
   categories: Category[];
 }
@@ -25,41 +36,26 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 }) => {
   const isEditing = !!productToEdit;
 
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [price, setPrice] = useState('');
-  const [originalPrice, setOriginalPrice] = useState('');
-  const [stock, setStock] = useState('');
-  const [categoryId, setCategoryId] = useState('');
-  const [imageUrl, setImageUrl] = useState('');
+  const [title, setTitle] = useState(productToEdit?.title || '');
+  const [description, setDescription] = useState(productToEdit?.description || '');
+  const [price, setPrice] = useState(productToEdit ? productToEdit.price.toString() : '');
+  const [originalPrice, setOriginalPrice] = useState(
+    productToEdit?.originalPrice ? productToEdit.originalPrice.toString() : ''
+  );
+  const [stock, setStock] = useState(productToEdit ? productToEdit.stock.toString() : '');
+  const [categoryId, setCategoryId] = useState(
+    productToEdit?.category.id || categories[0]?.id || 'cat_1'
+  );
+  const [imageUrl, setImageUrl] = useState(
+    productToEdit?.images[0] || 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800'
+  );
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(false);
 
-  useEffect(() => {
-    if (productToEdit) {
-      setTitle(productToEdit.title);
-      setDescription(productToEdit.description);
-      setPrice(productToEdit.price.toString());
-      setOriginalPrice(productToEdit.originalPrice ? productToEdit.originalPrice.toString() : '');
-      setStock(productToEdit.stock.toString());
-      setCategoryId(productToEdit.category.id);
-      setImageUrl(productToEdit.images[0] || '');
-    } else {
-      setTitle('');
-      setDescription('');
-      setPrice('');
-      setOriginalPrice('');
-      setStock('');
-      setCategoryId(categories[0]?.id || 'cat_1');
-      setImageUrl('https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800');
-    }
-    setErrors({});
-  }, [productToEdit, categories, isOpen]);
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const payload = {
+    const payload: ProductFormSubmitData = {
       title,
       description,
       price: parseFloat(price) || 0,
@@ -107,17 +103,17 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Input
-            label="Selling Price ($)"
+            label="Selling Price (₹)"
             type="number"
-            step="0.01"
+            step="1"
             value={price}
             onChange={(e) => setPrice(e.target.value)}
             error={errors.price}
           />
           <Input
-            label="MSRP ($)"
+            label="MSRP (₹)"
             type="number"
-            step="0.01"
+            step="1"
             value={originalPrice}
             onChange={(e) => setOriginalPrice(e.target.value)}
           />
@@ -147,7 +143,9 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
             onChange={(e) => setDescription(e.target.value)}
             className="w-full px-4 py-2.5 rounded-xl text-sm border bg-zinc-950 border-zinc-700 text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-white"
           />
-          {errors.description && <span className="text-xs text-rose-500 font-medium">{errors.description}</span>}
+          {errors.description && (
+            <span className="text-xs text-rose-500 font-medium">{errors.description}</span>
+          )}
         </div>
 
         <Input

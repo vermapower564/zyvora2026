@@ -8,7 +8,6 @@ import { Select } from '../../../../components/ui/select';
 import { Button } from '../../../../components/ui/button';
 import { productSchema } from '../../../../lib/validations';
 import { useUIStore } from '../../../../store/ui-store';
-import { Package, Upload } from 'lucide-react';
 
 export default function NewProductPage() {
   const router = useRouter();
@@ -20,7 +19,9 @@ export default function NewProductPage() {
   const [originalPrice, setOriginalPrice] = useState('');
   const [stock, setStock] = useState('');
   const [categoryId, setCategoryId] = useState('cat_1');
-  const [imageUrl, setImageUrl] = useState('https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800');
+  const [imageUrl, setImageUrl] = useState(
+    'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800'
+  );
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(false);
@@ -52,15 +53,17 @@ export default function NewProductPage() {
     try {
       const res = await fetch('/api/products', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      const data = await res.json();
 
       if (res.ok) {
         addToast(`Product "${title}" created successfully!`, 'success');
         router.push('/seller/products');
       } else {
-        addToast('Failed to create product', 'error');
+        addToast(data.error || 'Failed to create product', 'error');
       }
     } catch {
       addToast('Error communicating with API', 'error');
@@ -76,17 +79,47 @@ export default function NewProductPage() {
       <main className="flex-1 p-8 space-y-8">
         <div>
           <h1 className="text-3xl font-black text-white">Create New Product</h1>
-          <p className="text-xs text-zinc-400 mt-1">Publish a new item to the Zyvora marketplace catalog.</p>
+          <p className="text-xs text-zinc-400 mt-1">
+            Publish a new item to the Zyvora marketplace catalog.
+          </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-8 rounded-3xl bg-zinc-900 border border-zinc-800 space-y-6 max-w-3xl">
+        <form
+          onSubmit={handleSubmit}
+          className="p-8 rounded-3xl bg-zinc-900 border border-zinc-800 space-y-6 max-w-3xl"
+        >
           <div className="space-y-4">
-            <Input label="Product Title" value={title} onChange={(e) => setTitle(e.target.value)} error={errors.title} placeholder="e.g. Zyvora Studio Pro Headphones" />
+            <Input
+              label="Product Title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              error={errors.title}
+              placeholder="e.g. Zyvora Studio Pro Headphones"
+            />
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <Input label="Selling Price ($)" type="number" step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} error={errors.price} />
-              <Input label="Original MSRP ($)" type="number" step="0.01" value={originalPrice} onChange={(e) => setOriginalPrice(e.target.value)} />
-              <Input label="Initial Stock Units" type="number" value={stock} onChange={(e) => setStock(e.target.value)} error={errors.stock} />
+              <Input
+                label="Selling Price (₹)"
+                type="number"
+                step="1"
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+                error={errors.price}
+              />
+              <Input
+                label="Original MSRP (₹)"
+                type="number"
+                step="1"
+                value={originalPrice}
+                onChange={(e) => setOriginalPrice(e.target.value)}
+              />
+              <Input
+                label="Initial Stock Units"
+                type="number"
+                value={stock}
+                onChange={(e) => setStock(e.target.value)}
+                error={errors.stock}
+              />
             </div>
 
             <Select
@@ -112,10 +145,17 @@ export default function NewProductPage() {
                 className="w-full px-4 py-2.5 rounded-xl text-sm border bg-zinc-950 border-zinc-700 text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-white"
                 placeholder="Detail key specifications, warranty, and features..."
               />
-              {errors.description && <span className="text-xs text-rose-500 font-medium">{errors.description}</span>}
+              {errors.description && (
+                <span className="text-xs text-rose-500 font-medium">{errors.description}</span>
+              )}
             </div>
 
-            <Input label="Product Image URL" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} error={errors.images} />
+            <Input
+              label="Product Image URL"
+              value={imageUrl}
+              onChange={(e) => setImageUrl(e.target.value)}
+              error={errors.images}
+            />
           </div>
 
           <Button type="submit" isLoading={isLoading} size="lg" className="w-full">

@@ -76,7 +76,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
         {/* Results List */}
         <div className="max-h-96 overflow-y-auto p-2 divide-y divide-zinc-800/50">
           {filteredLinks.length === 0 ? (
-            <div className="p-8 text-center text-xs text-zinc-500">No command or route matching "{query}"</div>
+            <div className="p-8 text-center text-xs text-zinc-500">
+            No command or route matching &quot;{query}&quot;
+          </div>
           ) : (
             filteredLinks.map((item) => {
               const Icon = item.icon;

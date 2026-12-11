@@ -1,5 +1,6 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
-import { Product, Category, Review } from '../types/product';
+import { Product, Category } from '../types/product';
 
 export class ProductService {
   private static categories: Category[] = [
@@ -7,7 +8,7 @@ export class ProductService {
       id: 'cat_1',
       name: 'Electronics & Audio',
       slug: 'electronics',
-      description: 'High performance audio gear, smart gadgets, and wearable electronics.',
+      description: 'High performance audio gear, smart gadgets, laptops, and wearable electronics.',
       imageUrl: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800',
       productCount: 14,
     },
@@ -15,7 +16,7 @@ export class ProductService {
       id: 'cat_2',
       name: 'Luxury Fashion',
       slug: 'fashion',
-      description: 'Tailored streetwear, designer timepieces, and Italian leather accessories.',
+      description: 'Tailored streetwear, designer timepieces, sneakers, and Italian leather accessories.',
       imageUrl: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=800',
       productCount: 18,
     },
@@ -42,9 +43,10 @@ export class ProductService {
       id: 'prod_1',
       title: 'Zyvora Aura Active Noise-Cancelling Headphones',
       slug: 'zyvora-aura-headphones',
-      description: 'Experience ultra-pure sound fidelity with active noise cancellation, custom 40mm titanium drivers, and up to 40 hours of battery life.',
-      price: 299.99,
-      originalPrice: 349.99,
+      description:
+        'Experience ultra-pure sound fidelity with active noise cancellation, custom 40mm titanium drivers, and up to 40 hours of battery life.',
+      price: 14999,
+      originalPrice: 19999,
       stock: 45,
       category: { id: 'cat_1', name: 'Electronics & Audio', slug: 'electronics' },
       sellerId: 'sel_tech',
@@ -54,7 +56,12 @@ export class ProductService {
         'https://images.unsplash.com/photo-1484704849700-f032a568e944?w=800',
         'https://images.unsplash.com/photo-1546435770-a3e426bf472b?w=800',
       ],
-      attributes: { Color: 'Matte Black', Connectivity: 'Bluetooth 5.3', Battery: '40 Hours', ANC: 'Active Hybrid' },
+      attributes: {
+        Color: 'Matte Black',
+        Connectivity: 'Bluetooth 5.3',
+        Battery: '40 Hours',
+        ANC: 'Active Hybrid',
+      },
       rating: 4.9,
       reviewCount: 128,
       featured: true,
@@ -80,9 +87,10 @@ export class ProductService {
       id: 'prod_2',
       title: 'Veloce Chronograph Automatic Watch',
       slug: 'veloce-chronograph-watch',
-      description: 'Crafted with surgical-grade 316L stainless steel, sapphire crystal glass, and Japanese automatic mechanical movement.',
-      price: 549.0,
-      originalPrice: 650.0,
+      description:
+        'Crafted with surgical-grade 316L stainless steel, sapphire crystal glass, and Japanese automatic mechanical movement.',
+      price: 24999,
+      originalPrice: 32999,
       stock: 12,
       category: { id: 'cat_2', name: 'Luxury Fashion', slug: 'fashion' },
       sellerId: 'sel_fashion',
@@ -91,7 +99,11 @@ export class ProductService {
         'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800',
         'https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?w=800',
       ],
-      attributes: { Movement: 'Automatic', 'Water Resistance': '100m', Strap: 'Genuine Leather' },
+      attributes: {
+        Movement: 'Automatic',
+        'Water Resistance': '100m',
+        Strap: 'Genuine Leather',
+      },
       rating: 4.8,
       reviewCount: 84,
       featured: true,
@@ -103,9 +115,10 @@ export class ProductService {
       id: 'prod_3',
       title: 'ErgoCraft Minimalist Desk Lamp',
       slug: 'ergocraft-minimalist-desk-lamp',
-      description: 'Anodized aluminum LED desk lamp featuring adjustable color temperature, touch dimmer, and built-in 15W wireless phone charging pad.',
-      price: 119.5,
-      originalPrice: 149.0,
+      description:
+        'Anodized aluminum LED desk lamp featuring adjustable color temperature, touch dimmer, and built-in 15W wireless phone charging pad.',
+      price: 4499,
+      originalPrice: 5999,
       stock: 28,
       category: { id: 'cat_3', name: 'Home & Workspaces', slug: 'home-workspace' },
       sellerId: 'sel_tech',
@@ -126,9 +139,10 @@ export class ProductService {
       id: 'prod_4',
       title: 'Monolith Italian Leather Travel Duffle',
       slug: 'monolith-italian-leather-duffle',
-      description: 'Handmade full-grain Tuscan leather duffle bag with brass hardware and dedicated padded laptop sleeve.',
-      price: 389.0,
-      originalPrice: 420.0,
+      description:
+        'Handmade full-grain Tuscan leather duffle bag with brass hardware and dedicated padded laptop sleeve.',
+      price: 18499,
+      originalPrice: 22999,
       stock: 8,
       category: { id: 'cat_2', name: 'Luxury Fashion', slug: 'fashion' },
       sellerId: 'sel_fashion',
@@ -149,9 +163,10 @@ export class ProductService {
       id: 'prod_5',
       title: 'Zyvora Titanium Pro Gaming Laptop 16"',
       slug: 'zyvora-titanium-pro-laptop',
-      description: 'Powered by Intel Core i9 14th Gen processor, NVIDIA RTX 4080 GPU, 32GB DDR5 RAM, and 1TB NVMe Gen4 SSD with 240Hz QHD+ Mini-LED display.',
-      price: 2199.0,
-      originalPrice: 2499.0,
+      description:
+        'Powered by Intel Core i9 14th Gen processor, NVIDIA RTX 4080 GPU, 32GB DDR5 RAM, and 1TB NVMe Gen4 SSD with 240Hz QHD+ Mini-LED display.',
+      price: 184990,
+      originalPrice: 219990,
       stock: 15,
       category: { id: 'cat_1', name: 'Electronics & Audio', slug: 'electronics' },
       sellerId: 'sel_tech',
@@ -160,7 +175,12 @@ export class ProductService {
         'https://images.unsplash.com/photo-1603302576837-37561b2e2302?w=800',
         'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?w=800',
       ],
-      attributes: { CPU: 'Core i9 14th Gen', GPU: 'RTX 4080 12GB', RAM: '32GB DDR5', Storage: '1TB NVMe SSD' },
+      attributes: {
+        CPU: 'Core i9 14th Gen',
+        GPU: 'RTX 4080 12GB',
+        RAM: '32GB DDR5',
+        Storage: '1TB NVMe SSD',
+      },
       rating: 4.92,
       reviewCount: 94,
       featured: true,
@@ -184,9 +204,10 @@ export class ProductService {
       id: 'prod_6',
       title: 'Aura Ultra 5G Smartphone 256GB',
       slug: 'aura-ultra-5g-smartphone',
-      description: 'Features 200MP Quad Camera with 100x Space Zoom, Snapdragon 8 Gen 3 Processor, 5000mAh Battery with 65W Fast Charging, and Curved AMOLED 120Hz display.',
-      price: 999.0,
-      originalPrice: 1199.0,
+      description:
+        'Features 200MP Quad Camera with 100x Space Zoom, Snapdragon 8 Gen 3 Processor, 5000mAh Battery with 65W Fast Charging, and Curved AMOLED 120Hz display.',
+      price: 74999,
+      originalPrice: 89999,
       stock: 35,
       category: { id: 'cat_1', name: 'Electronics & Audio', slug: 'electronics' },
       sellerId: 'sel_tech',
@@ -195,7 +216,12 @@ export class ProductService {
         'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=800',
         'https://images.unsplash.com/photo-1565849904461-04a58ad377e0?w=800',
       ],
-      attributes: { Screen: '6.8" 120Hz AMOLED', Camera: '200MP + 50MP + 12MP', Battery: '5000mAh', OS: 'ZyvoraOS 4.0' },
+      attributes: {
+        Screen: '6.8" 120Hz AMOLED',
+        Camera: '200MP + 50MP + 12MP',
+        Battery: '5000mAh',
+        OS: 'ZyvoraOS 4.0',
+      },
       rating: 4.88,
       reviewCount: 162,
       featured: true,
@@ -205,7 +231,7 @@ export class ProductService {
         '200MP primary sensor captures breathtaking night photography',
         'Snapdragon 8 Gen 3 delivers instant app multitasking',
         'IP68 water & dust resistance rating',
-        '65W SuperVOOC fast charging gets 80% in 20 minutes',
+        '65W fast charging reaches 80% in 20 minutes',
       ],
       bestFor: ['Mobile Photography', 'Vlogging', 'All-Day Travel', '5G Streaming'],
       imageAngles: [
@@ -219,9 +245,10 @@ export class ProductService {
       id: 'prod_7',
       title: 'Veloce Speedcat OG Italian Leather Sneakers',
       slug: 'veloce-speedcat-og-sneakers',
-      description: 'Iconic motorsport-inspired lifestyle sneakers crafted with ultra-soft suede, padded ankle collar, and oil-resistant rubber tread sole.',
-      price: 149.0,
-      originalPrice: 180.0,
+      description:
+        'Iconic motorsport-inspired lifestyle sneakers crafted with ultra-soft suede, padded ankle collar, and oil-resistant rubber tread sole.',
+      price: 9999,
+      originalPrice: 12499,
       stock: 22,
       category: { id: 'cat_2', name: 'Luxury Fashion', slug: 'fashion' },
       sellerId: 'sel_fashion',
@@ -230,7 +257,12 @@ export class ProductService {
         'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=800',
         'https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?w=800',
       ],
-      attributes: { Color: 'Speed Red / Off-White', Material: 'Italian Suede', Gender: 'Unisex', Size: 'UK 8 - 11' },
+      attributes: {
+        Color: 'Speed Red / Off-White',
+        Material: 'Italian Suede',
+        Gender: 'Unisex',
+        Size: 'UK 8 - 11',
+      },
       rating: 4.75,
       reviewCount: 78,
       featured: true,
@@ -253,9 +285,10 @@ export class ProductService {
       id: 'prod_8',
       title: 'Zyvora Pulse Smart Watch Series 8',
       slug: 'zyvora-pulse-smart-watch-series-8',
-      description: 'Titanium case smartwatch featuring ECG monitoring, dual-frequency GPS, AMOLED sapphire display, and 14 days extended battery life.',
-      price: 279.0,
-      originalPrice: 329.0,
+      description:
+        'Titanium case smartwatch featuring ECG monitoring, dual-frequency GPS, AMOLED sapphire display, and 14 days extended battery life.',
+      price: 22999,
+      originalPrice: 27999,
       stock: 30,
       category: { id: 'cat_1', name: 'Electronics & Audio', slug: 'electronics' },
       sellerId: 'sel_tech',
@@ -264,7 +297,11 @@ export class ProductService {
         'https://images.unsplash.com/photo-1508685096489-7aacd43bd3b1?w=800',
         'https://images.unsplash.com/photo-1579586337278-3befd40fd17a?w=800',
       ],
-      attributes: { Case: '49mm Titanium', 'Water Resistance': '100m Dive Rated', Display: '2000 Nits Sapphire' },
+      attributes: {
+        Case: '49mm Titanium',
+        'Water Resistance': '100m Dive Rated',
+        Display: '2000 Nits Sapphire',
+      },
       rating: 4.86,
       reviewCount: 110,
       featured: true,
@@ -285,6 +322,33 @@ export class ProductService {
     },
   ];
 
+  private static mapDbProduct(
+    p: Prisma.ProductGetPayload<{ include: { category: true; seller: true } }>
+  ): Product {
+    return {
+      id: p.id,
+      title: p.title,
+      slug: p.slug,
+      description: p.description,
+      price: p.price,
+      originalPrice: p.originalPrice || undefined,
+      stock: p.stock,
+      category: { id: p.category.id, name: p.category.name, slug: p.category.slug },
+      sellerId: p.sellerId,
+      sellerName: p.seller.storeName,
+      images: Array.isArray(p.images) ? (p.images as string[]) : [String(p.images)],
+      attributes: (p.attributes as Record<string, string>) || {},
+      rating: p.rating,
+      reviewCount: p.reviewCount,
+      featured: p.featured,
+      tags: Array.isArray(p.tags) ? (p.tags as string[]) : [],
+      modelUrl: p.modelUrl || undefined,
+      imageAngles: Array.isArray(p.imageAngles) ? (p.imageAngles as string[]) : undefined,
+      createdAt: p.createdAt.toISOString(),
+      updatedAt: p.updatedAt.toISOString(),
+    };
+  }
+
   public static async getProducts(params?: {
     categorySlug?: string;
     searchQuery?: string;
@@ -292,46 +356,28 @@ export class ProductService {
     sellerId?: string;
   }): Promise<Product[]> {
     try {
-      if (prisma && typeof prisma.product?.findMany === 'function') {
-        const where: any = {};
-        if (params?.featuredOnly) where.featured = true;
-        if (params?.sellerId) where.sellerId = params.sellerId;
-        if (params?.categorySlug) where.category = { slug: params.categorySlug };
-        if (params?.searchQuery) {
-          where.OR = [
-            { title: { contains: params.searchQuery } },
-            { description: { contains: params.searchQuery } },
-          ];
-        }
-        const dbProducts = await prisma.product.findMany({
-          where,
-          include: { category: true, seller: true },
-        });
-        if (dbProducts && dbProducts.length > 0) {
-          return dbProducts.map((p: any) => ({
-            id: p.id,
-            title: p.title,
-            slug: p.slug,
-            description: p.description,
-            price: p.price,
-            originalPrice: p.originalPrice || undefined,
-            stock: p.stock,
-            category: { id: p.category.id, name: p.category.name, slug: p.category.slug },
-            sellerId: p.sellerId,
-            sellerName: p.seller.storeName,
-            images: Array.isArray(p.images) ? (p.images as string[]) : [p.images as string],
-            attributes: (p.attributes as Record<string, string>) || {},
-            rating: p.rating,
-            reviewCount: p.reviewCount,
-            featured: p.featured,
-            tags: (p.tags as string[]) || [],
-            createdAt: p.createdAt.toISOString(),
-            updatedAt: p.updatedAt.toISOString(),
-          }));
-        }
+      const where: Prisma.ProductWhereInput = {};
+      if (params?.featuredOnly) where.featured = true;
+      if (params?.sellerId) where.sellerId = params.sellerId;
+      if (params?.categorySlug) where.category = { slug: params.categorySlug };
+      if (params?.searchQuery) {
+        where.OR = [
+          { title: { contains: params.searchQuery } },
+          { description: { contains: params.searchQuery } },
+        ];
+      }
+
+      const dbProducts = await prisma.product.findMany({
+        where,
+        include: { category: true, seller: true },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      if (dbProducts.length > 0) {
+        return dbProducts.map((p) => this.mapDbProduct(p));
       }
     } catch {
-      // Use fallback memory store
+      // Fallback memory store when DB is offline or unseeded
     }
 
     let result = [...this.products];
@@ -344,24 +390,78 @@ export class ProductService {
         (p) =>
           p.title.toLowerCase().includes(q) ||
           p.description.toLowerCase().includes(q) ||
-          p.tags.some((t) => t.toLowerCase().includes(q))
+          p.tags.some((t) => t.toLowerCase().includes(q)) ||
+          p.sellerName.toLowerCase().includes(q)
       );
     }
     return result;
   }
 
-  public static async getProductBySlug(slug: string): Promise<Product | undefined> {
-    const products = await this.getProducts();
-    return products.find((p) => p.slug === slug || p.id === slug);
+  public static async getProductBySlug(slugOrId: string): Promise<Product | undefined> {
+    try {
+      const dbProd = await prisma.product.findFirst({
+        where: { OR: [{ slug: slugOrId }, { id: slugOrId }] },
+        include: { category: true, seller: true },
+      });
+      if (dbProd) return this.mapDbProduct(dbProd);
+    } catch {
+      // Fallback
+    }
+
+    return this.products.find((p) => p.slug === slugOrId || p.id === slugOrId);
   }
 
   public static async getCategories(): Promise<Category[]> {
+    try {
+      const dbCats = await prisma.category.findMany({
+        include: { _count: { select: { products: true } } },
+      });
+      if (dbCats.length > 0) {
+        return dbCats.map((c) => ({
+          id: c.id,
+          name: c.name,
+          slug: c.slug,
+          description: c.description || '',
+          imageUrl: c.imageUrl || undefined,
+          productCount: c._count.products,
+        }));
+      }
+    } catch {
+      // Fallback
+    }
     return this.categories;
   }
 
-  public static async addProduct(product: Omit<Product, 'id' | 'createdAt' | 'updatedAt' | 'rating' | 'reviewCount'>): Promise<Product> {
+  public static async addProduct(
+    product: Omit<Product, 'id' | 'createdAt' | 'updatedAt' | 'rating' | 'reviewCount'>
+  ): Promise<Product> {
+    const uniqueSlug = `${product.slug}-${Date.now().toString(36)}`;
+    try {
+      const created = await prisma.product.create({
+        data: {
+          title: product.title,
+          slug: uniqueSlug,
+          description: product.description,
+          price: product.price,
+          originalPrice: product.originalPrice ?? null,
+          stock: product.stock,
+          categoryId: product.category.id,
+          sellerId: product.sellerId,
+          images: product.images,
+          attributes: product.attributes || {},
+          featured: product.featured ?? false,
+          tags: product.tags || [],
+        },
+        include: { category: true, seller: true },
+      });
+      return this.mapDbProduct(created);
+    } catch {
+      // Fallback
+    }
+
     const newProduct: Product = {
       ...product,
+      slug: uniqueSlug,
       id: `prod_${Date.now()}`,
       rating: 5.0,
       reviewCount: 0,
@@ -372,7 +472,30 @@ export class ProductService {
     return newProduct;
   }
 
-  public static async updateProduct(id: string, updates: Partial<Product>): Promise<Product | null> {
+  public static async updateProduct(
+    id: string,
+    updates: Partial<Product>
+  ): Promise<Product | null> {
+    try {
+      const data: Prisma.ProductUpdateInput = {};
+      if (updates.title !== undefined) data.title = updates.title;
+      if (updates.description !== undefined) data.description = updates.description;
+      if (updates.price !== undefined) data.price = updates.price;
+      if (updates.originalPrice !== undefined) data.originalPrice = updates.originalPrice;
+      if (updates.stock !== undefined) data.stock = updates.stock;
+      if (updates.images !== undefined) data.images = updates.images;
+      if (updates.featured !== undefined) data.featured = updates.featured;
+
+      const updated = await prisma.product.update({
+        where: { id },
+        data,
+        include: { category: true, seller: true },
+      });
+      return this.mapDbProduct(updated);
+    } catch {
+      // Fallback
+    }
+
     const index = this.products.findIndex((p) => p.id === id);
     if (index > -1) {
       this.products[index] = {
@@ -386,7 +509,15 @@ export class ProductService {
   }
 
   public static async deleteProduct(id: string): Promise<boolean> {
+    try {
+      await prisma.product.delete({ where: { id } });
+      return true;
+    } catch {
+      // Fallback
+    }
+
+    const before = this.products.length;
     this.products = this.products.filter((p) => p.id !== id);
-    return true;
+    return this.products.length < before;
   }
 }

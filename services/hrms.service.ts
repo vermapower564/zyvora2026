@@ -3,21 +3,11 @@ import {
   AttendanceRecord,
   LeaveRequest,
   DailyWork,
-  Department,
   Project,
   Client,
   SalesDeal,
   FinanceTransaction,
   PayrollRecord,
-  Resignation,
-  InternStudent,
-  DevCommit,
-  SeoKeyword,
-  AdCampaign,
-  DesignAsset,
-  VideoProduction,
-  ITAsset,
-  PdfDocument,
   AuditLog,
   Notification,
 } from '../types/hrms';
@@ -112,7 +102,7 @@ class HRMSServiceClass {
           designation: r.designation,
           joinDate: r.joinDate.toISOString().split('T')[0],
           salary: r.salary,
-          status: r.status as any,
+          status: r.status as Employee['status'],
         }));
       }
     } catch {}
@@ -139,7 +129,7 @@ class HRMSServiceClass {
           date: r.date.toISOString().split('T')[0],
           clockIn: r.clockIn,
           clockOut: r.clockOut || undefined,
-          status: r.status as any,
+          status: r.status as AttendanceRecord['status'],
           workHours: r.workHours,
         }));
       }
@@ -166,7 +156,7 @@ class HRMSServiceClass {
           budget: r.budget,
           startDate: r.startDate.toISOString().split('T')[0],
           deadline: r.deadline.toISOString().split('T')[0],
-          status: r.status as any,
+          status: r.status as Project['status'],
           completionPercentage: r.completionPercentage,
         }));
       }
@@ -216,7 +206,7 @@ class HRMSServiceClass {
           title: r.title,
           clientName: r.clientName,
           value: r.value,
-          stage: r.stage as any,
+          stage: r.stage as SalesDeal['stage'],
           probability: r.probability,
           closeDate: r.closeDate.toISOString().split('T')[0],
         }));
@@ -240,11 +230,11 @@ class HRMSServiceClass {
         return records.map((r) => ({
           id: r.id,
           title: r.title,
-          type: r.type as any,
+          type: r.type as FinanceTransaction['type'],
           category: r.category,
           amount: r.amount,
           date: r.date.toISOString().split('T')[0],
-          status: r.status as any,
+          status: r.status as FinanceTransaction['status'],
           description: r.description || undefined,
         }));
       }
@@ -273,7 +263,7 @@ class HRMSServiceClass {
           bonuses: r.bonuses,
           deductions: r.deductions,
           netPay: r.netPay,
-          status: r.status as any,
+          status: r.status as PayrollRecord['status'],
           paymentDate: r.paymentDate ? r.paymentDate.toISOString().split('T')[0] : undefined,
         }));
       }
@@ -299,7 +289,7 @@ class HRMSServiceClass {
           taskTitle: r.taskTitle,
           description: r.description,
           hoursSpent: r.hoursSpent,
-          status: r.status as any,
+          status: r.status as DailyWork['status'],
           gitCommits: r.gitCommits || undefined,
           driveLinks: r.driveLinks || undefined,
         }));
@@ -322,11 +312,11 @@ class HRMSServiceClass {
           id: r.id,
           employeeId: r.employeeId,
           employeeName: r.employeeName,
-          type: r.type as any,
+          type: r.type as LeaveRequest['type'],
           startDate: r.startDate.toISOString().split('T')[0],
           endDate: r.endDate.toISOString().split('T')[0],
           reason: r.reason,
-          status: r.status as any,
+          status: r.status as LeaveRequest['status'],
           createdAt: r.createdAt.toISOString().split('T')[0],
         }));
       }

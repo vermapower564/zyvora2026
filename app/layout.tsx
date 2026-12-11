@@ -6,8 +6,10 @@ import { CartDrawer } from '../components/layout/cart-drawer';
 import { ToastContainer } from '../components/ui/toast';
 
 export const metadata: Metadata = {
-  title: 'Zyvora — Luxury Multi-Vendor E-Commerce & Enterprise Platform',
-  description: 'Experience curated multi-vendor luxury products, instant checkout, and complete vendor management with Zyvora.',
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://zyvora.vercel.app'),
+  title: 'Zyvora — India-First Luxury Multi-Vendor E-Commerce & OMS Platform',
+  description:
+    'Experience curated multi-vendor luxury products in INR, instant UPI & card checkout, and enterprise vendor management with Zyvora.',
 };
 
 export default function RootLayout({

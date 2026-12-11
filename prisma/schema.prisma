@@ -61,6 +61,7 @@ model User {
   avatar            String?
   phone             String?
   role              Role     @default(CUSTOMER)
+  status            String   @default("ACTIVE")
   emailVerifiedAt   DateTime?
   phoneVerifiedAt   DateTime?
   lastLoginAt       DateTime?
@@ -74,6 +75,10 @@ model User {
   reviews          Review[]
   otpVerifications OtpVerification[]
   passwordResets   PasswordReset[]
+  notifications    Notification[]
+  wishlistItems    WishlistItem[]
+
+  @@index([phone])
 }
 
 model OtpVerification {
@@ -214,6 +219,8 @@ model Review {
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
 }
 
 model Address {
@@ -250,6 +257,8 @@ model Order {
 
   user  User        @relation(fields: [userId], references: [id])
   items OrderItem[]
+
+  @@index([userId, createdAt])
 }
 
 model OrderItem {
@@ -261,6 +270,9 @@ model OrderItem {
   price     Float
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([sellerId])
 }
 
 model Coupon {
@@ -552,6 +564,46 @@ model ActivityLog {
   entityId   String?
   details    String   @db.Text
   createdAt  DateTime @default(now())
+
+  @@index([actorId])
+  @@index([createdAt])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String
+  message   String   @db.Text
+  type      String   @default("INFO")
+  read      Boolean  @default(false)
+  link      String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+}
+
+model WishlistItem {
+  id        String   @id @default(uuid())
+  userId    String
+  productId String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@index([userId])
+}
+
+model RateLimit {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  count     Int      @default(1)
+  resetAt   DateTime
+  updatedAt DateTime @updatedAt
+
+  @@index([resetAt])
 }
 
 model InventoryHistory {

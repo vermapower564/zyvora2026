@@ -1,20 +1,17 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { Product, Category } from '@/types/product';
 import { ProductCard } from './product-card';
 import { Button } from '@/components/ui/button';
-import { formatCurrency } from '@/lib/utils';
 import {
   SlidersHorizontal,
   X,
-  ChevronDown,
   Star,
   Sparkles,
   Search,
   Check,
-  Grid,
   Filter,
 } from 'lucide-react';
 
@@ -34,7 +31,6 @@ export const ProductListingPage: React.FC<ProductListingPageProps> = ({
   categoryName = '',
 }) => {
   const router = useRouter();
-  const searchParams = useSearchParams();
 
   // Search input state
   const [searchTerm, setSearchTerm] = useState(searchQuery);
@@ -43,10 +39,9 @@ export const ProductListingPage: React.FC<ProductListingPageProps> = ({
   const [selectedCategory, setSelectedCategory] = useState(categorySlug || 'ALL');
   const [selectedBrand, setSelectedBrand] = useState('ALL');
   const [minPrice, setMinPrice] = useState<number>(0);
-  const [maxPrice, setMaxPrice] = useState<number>(200000);
+  const [maxPrice, setMaxPrice] = useState<number>(250000);
   const [minRating, setMinRating] = useState<number>(0);
   const [inStockOnly, setInStockOnly] = useState(false);
-  const [freeDeliveryOnly, setFreeDeliveryOnly] = useState(false);
 
   // Category Attribute Filters (Dynamic attributes map)
   const [selectedAttributes, setSelectedAttributes] = useState<Record<string, string>>({});
@@ -163,10 +158,9 @@ export const ProductListingPage: React.FC<ProductListingPageProps> = ({
     setSelectedCategory('ALL');
     setSelectedBrand('ALL');
     setMinPrice(0);
-    setMaxPrice(200000);
+    setMaxPrice(250000);
     setMinRating(0);
     setInStockOnly(false);
-    setFreeDeliveryOnly(false);
     setSelectedAttributes({});
     setSearchTerm('');
   };
@@ -284,7 +278,11 @@ export const ProductListingPage: React.FC<ProductListingPageProps> = ({
           <span className="font-semibold text-zinc-300">Sort By:</span>
           <select
             value={sortBy}
-            onChange={(e: any) => setSortBy(e.target.value)}
+            onChange={(e) =>
+              setSortBy(
+                e.target.value as 'relevance' | 'price_asc' | 'price_desc' | 'newest' | 'rating'
+              )
+            }
             className="px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-white font-bold text-xs focus:outline-none focus:border-amber-400"
           >
             <option value="relevance">Relevance</option>
@@ -412,8 +410,8 @@ export const ProductListingPage: React.FC<ProductListingPageProps> = ({
                       .map((p) => p.attributes?.[attrKey])
                       .filter(Boolean)
                   )
-                ).map((val: any) => (
-                  <option key={val} value={String(val)}>
+                ).map((val) => (
+                  <option key={String(val)} value={String(val)}>
                     {String(val)}
                   </option>
                 ))}
